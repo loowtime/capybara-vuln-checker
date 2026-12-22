@@ -292,26 +292,63 @@ window.CapybaraNvd = (() => {
     return findings;
   }
 
-  async function fetchProductCves(cpe) {
+  const NVD_PAGE_SIZE = 100;
+  const NVD_MAX_PAGES = 5;
+  const NVD_PAGE_DELAY_MS = 6200;
+
+  async function fetchProductCves(cpe, options = {}) {
     if (typeof cpe !== "string" || !cpe.startsWith("cpe:2.3:")) {
       throw new Error("NVD benötigt einen gültigen CPE-2.3-Namen.");
     }
-    const params = new URLSearchParams({ cpeName: cpe, resultsPerPage: "100" });
-    const response = await fetch(
-      `https://services.nvd.nist.gov/rest/json/cves/2.0?${params.toString()}`
-    );
-    if (!response.ok) {
-      throw new Error(response.status === 404
-        ? "Die NVD hat die Abfrageparameter nicht akzeptiert."
-        : `NVD antwortet mit HTTP ${response.status}.`);
-    }
-
-    const data = await response.json();
-    if (!data || !Array.isArray(data.vulnerabilities)) {
-      throw new Error("NVD-Antwort hat ein unerwartetes Format.");
-    }
     const seenIds = new Set();
-    const findings = data.vulnerabilities
+    const findings = [];
+    let totalResults = null;
+    const maxPages = Number.isInteger(options.maxPages) && options.maxPages > 0
+      ? options.maxPages
+      : NVD_MAX_PAGES;
+    for (
+      let startIndex = 0;
+      startIndex < (totalResults ?? NVD_PAGE_SIZE) &&
+        startIndex < maxPages * NVD_PAGE_SIZE;
+      startIndex += NVD_PAGE_SIZE
+    ) {
+      if (startIndex > 0) {
+        // NVD-Drosselung: ohne API-Schlüssel gelten 5 Anfragen pro 30-Sekunden-Fenster.
+        if (
+          Number.isFinite(options.pageDelay)
+            ? options.pageDelay > 0
+            : true
+        ) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, Number.isFinite(options.pageDelay)
+              ? options.pageDelay
+              : NVD_PAGE_DELAY_MS)
+          );
+        }
+      }
+      const params = new URLSearchParams({
+        cpeName: cpe,
+        resultsPerPage: String(NVD_PAGE_SIZE),
+        startIndex: String(startIndex)
+      });
+      const response = await fetch(
+        `https://services.nvd.nist.gov/rest/json/cves/2.0?${params.toString()}`
+      );
+      if (!response.ok) {
+        throw new Error(response.status === 404
+          ? "Die NVD hat die Abfrageparameter nicht akzeptiert."
+          : `NVD antwortet mit HTTP ${response.status}.`);
+      }
+
+      const data = await response.json();
+      if (!data || !Array.isArray(data.vulnerabilities)) {
+        throw new Error("NVD-Antwort hat ein unerwartetes Format.");
+      }
+      if (!data.vulnerabilities.length) break;
+      totalResults = Number.isInteger(data.totalResults) && data.totalResults >= 0
+        ? data.totalResults
+        : (totalResults ?? 0);
+      const mapped = data.vulnerabilities
       .filter((entry) => {
         const cve = entry?.cve;
         if (
@@ -350,12 +387,12 @@ window.CapybaraNvd = (() => {
           }
         };
       });
-
+      findings.push(...mapped);
+    }
     return {
       findings,
-      totalResults: Number.isInteger(data.totalResults) && data.totalResults >= 0
-        ? data.totalResults
-        : findings.length,
+      totalResults,
+      truncated: totalResults !== null && findings.length < totalResults,
       highSeverityCount: findings.filter((finding) =>
         finding.score !== null && finding.score > 8
       ).length

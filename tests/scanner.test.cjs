@@ -377,7 +377,7 @@ test("excludes rejected CVEs returned by NVD", async () => {
     "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*"
   );
 
-  assert.deepEqual(result.findings.map((finding) => finding.id), ["CVE-TEST-VALID"]);
+  assert.deepEqual(Array.from(result.findings).map((finding) => finding.id), ["CVE-TEST-VALID"]);
   assert.deepEqual(Array.from(result.findings[0].attackHints), [
     "Netzwerk-Vektor",
     "Keine Privilegien erforderlich",
@@ -570,4 +570,134 @@ test("checks effective Referrer-Policy and unrestricted sensitive Permissions-Po
   assert(weakReferrer.some((finding) =>
     finding.title === "Referrer-Policy gibt umfangreiche URL-Informationen frei"
   ));
+});
+
+test("paginates NVD results beyond the first page", async () => {
+  const urls = [];
+  const cve = (prefix, index) => ({
+    cve: {
+      id: `CVE-2026-${prefix}${String(index).padStart(4, "0")}`,
+      vulnStatus: "Analyzed",
+      published: "2026-01-01T00:00:00.000",
+      descriptions: [{ lang: "en", value: "Sample issue" }],
+      metrics: {}
+    }
+  });
+  const { window } = loadModules(async (url) => {
+    urls.push(String(url));
+    const startIndex = Number(new URL(url).searchParams.get("startIndex"));
+    const vulnerabilities = startIndex === 0
+      ? Array.from({ length: 100 }, (_, i) => cve("1", i))
+      : Array.from({ length: 5 }, (_, i) => cve("2", i));
+    return { ok: true, json: async () => ({ totalResults: 105, vulnerabilities }) };
+  });
+  const result = await window.CapybaraNvd.fetchProductCves(
+    "cpe:2.3:a:vendor:product:1.0:*:*:*:*:*:*:*",
+    { pageDelay: 0 }
+  );
+  assert.equal(urls.length, 2);
+  assert.match(urls[1], /startIndex=100/);
+  assert.equal(result.totalResults, 105);
+  assert.equal(result.findings.length, 105);
+  assert.equal(result.truncated, false);
+});
+
+test("stops NVD pagination at the five-page cap and marks the result truncated", async () => {
+  const requests = [];
+  const cve = (index) => ({
+    cve: {
+      id: `CVE-2026-${String(index).padStart(6, "0")}`,
+      vulnStatus: "Analyzed",
+      published: "2026-01-01T00:00:00.000",
+      descriptions: [{ lang: "en", value: "Sample issue" }],
+      metrics: {}
+    }
+  });
+  const { window } = loadModules(async (url) => {
+    requests.push(String(url));
+    const offset = Number(new URL(url).searchParams.get("startIndex"));
+    return {
+      ok: true,
+      json: async () => ({
+        totalResults: 1000,
+        vulnerabilities: Array.from({ length: 100 }, (_, i) => cve(offset + i))
+      })
+    };
+  });
+  const result = await window.CapybaraNvd.fetchProductCves(
+    "cpe:2.3:a:vendor:product:1.0:*:*:*:*:*:*:*",
+    { pageDelay: 0 }
+  );
+  assert.equal(requests.length, 5);
+  assert.equal(result.findings.length, 500);
+  assert.equal(result.totalResults, 1000);
+  assert.equal(result.truncated, true);
+});
+
+test("newly mapped server signatures produce valid NVD CPEs", () => {
+  const context = loadModules();
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "src/popup/scripts/cpe-matching.js"), "utf8"),
+    context
+  );
+  const window = context.window;
+  const products = window.CapybaraDetection.inspectResponseHeaders({
+    server: ["openresty/1.21.4.1", "litespeed/7.0", "varnish/7.1.0"],
+    "x-envoy": ["envoy/v1.30.0"],
+    via: ["traefik/2.10.5"],
+    "x-server": ["gunicorn/21.2.0", "uwsgi/2.0.24", "Jetty(9.4.54)"]
+  });
+  const matcher = window.CapybaraCpeMatcher;
+  for (const name of [
+    "OpenResty", "LiteSpeed", "Varnish", "Envoy",
+    "Traefik", "Gunicorn", "uWSGI", "Eclipse Jetty"
+  ]) {
+    const product = products.products.find((entry) => entry.name === name);
+    const assessment = matcher.assess({ version: product.version, cpe: product.cpe });
+    assert.equal(assessment.valid, true, `${name}: ${assessment.reasons.join(" ")}`);
+  }
+});
+
+test("respects the maxPages option for versionless wildcard queries", async () => {
+  const requests = [];
+  const { window } = loadModules(async (url) => {
+    requests.push(String(url));
+    const offset = Number(new URL(url).searchParams.get("startIndex"));
+    return {
+      ok: true,
+      json: async () => ({
+        totalResults: 500,
+        vulnerabilities: Array.from({ length: 100 }, (_, i) => ({
+          cve: {
+            id: `CVE-2026-${String(offset + i).padStart(6, "0")}`,
+            vulnStatus: "Analyzed",
+            published: "2026-01-01T00:00:00.000",
+            descriptions: [{ lang: "en", value: "Sample issue" }],
+            metrics: {}
+          }
+        }))
+      })
+    };
+  });
+  const result = await window.CapybaraNvd.fetchProductCves(
+    "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+    { maxPages: 1, pageDelay: 0 }
+  );
+  assert.equal(requests.length, 1);
+  assert.equal(result.findings.length, 100);
+  assert.equal(result.totalResults, 500);
+  assert.equal(result.truncated, true);
+});
+
+test("versionless products carry a wildcard CPE for the NVD fallback", () => {
+  const { window } = loadModules();
+  const products = window.CapybaraDetection.inspectResponseHeaders({
+    "x-powered-by": ["ASP.NET"],
+    "x-backend": ["confluence"]
+  }).products;
+  const aspNet = products.find((product) => product.name === "Microsoft ASP.NET");
+  const confluence = products.find((product) => product.name === "Atlassian Confluence");
+  assert.equal(aspNet.version, null);
+  assert.equal(aspNet.wildcardCpe, "cpe:2.3:a:microsoft:asp.net:*:*:*:*:*:*:*");
+  assert.equal(confluence.wildcardCpe, "cpe:2.3:a:atlassian:confluence:*:*:*:*:*:*:*");
 });

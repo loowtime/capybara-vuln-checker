@@ -252,6 +252,8 @@ async function scanWebsite() {
         const result = await CapybaraNvd.fetchProductCves(product.cpe);
         inspection.results.set(product.name, {
           totalResults: result.totalResults,
+          findingsCount: result.findings.length,
+          truncated: result.truncated,
           highSeverityCount: result.highSeverityCount
         });
         findings.push(...result.findings.map((finding) => ({
@@ -273,6 +275,42 @@ async function scanWebsite() {
       }
 
       if (index < queryable.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 6200));
+      }
+    }
+
+    // Produkte ohne erkennbare Version: ein Wildcard-NVD-Abgleich als unbestätigte Kandidaten.
+    const wildcardProducts = inspection.products.filter((product) =>
+      !product.version && product.wildcardCpe
+    );
+    for (const [index, product] of wildcardProducts.entries()) {
+      statusElement.textContent =
+        `NVD-Abgleich ohne Version ${index + 1} von ${wildcardProducts.length}: ${product.name} …`;
+      try {
+        const result = await CapybaraNvd.fetchProductCves(product.wildcardCpe, { maxPages: 1 });
+        inspection.results.set(product.name, {
+          totalResults: result.totalResults,
+          findingsCount: result.findings.length,
+          truncated: result.truncated,
+          highSeverityCount: result.highSeverityCount,
+          versionUnknown: true
+        });
+        findings.push(...result.findings.map((finding) => ({
+          ...finding,
+          product: product.name,
+          productVersion: "unbekannt",
+          cpe: product.wildcardCpe,
+          confidence: "low",
+          technicalEvidence: {
+            ...(finding.technicalEvidence ?? {}),
+            detectionSource: product.source,
+            versionStatus: "version-unknown-unverified"
+          }
+        })));
+      } catch (error) {
+        inspection.results.set(product.name, { error: error.message });
+      }
+      if (index < wildcardProducts.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, 6200));
       }
     }

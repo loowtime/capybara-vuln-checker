@@ -213,7 +213,17 @@ window.CapybaraUI = {
       const state = document.createElement("span");
       state.className = "service-state";
       if (!product.version) {
-        state.textContent = "Version unbekannt";
+        if (result?.error) {
+          state.textContent = "NVD nicht erreichbar";
+          state.classList.add("service-state-error");
+        } else if (result?.totalResults > 0) {
+          state.textContent = `NVD: ${result.totalResults} CVE(s) · Version unbekannt`;
+          if (result.highSeverityCount > 0) state.classList.add("service-state-warning");
+        } else if (result) {
+          state.textContent = "Keine exakte NVD-CPE-Zuordnung";
+        } else {
+          state.textContent = "Version unbekannt";
+        }
       } else if (!product.cpe) {
         state.textContent = "Kein NVD-Abgleich";
       } else if (result?.error) {
@@ -244,10 +254,13 @@ window.CapybaraUI = {
         ));
       }
 
-      if (product.version || result?.error) {
+      if (product.version || result?.error || result?.totalResults > 0) {
         let explanation;
         if (result?.error) {
           explanation = `NVD-Abfrage fehlgeschlagen: ${result.error}`;
+        } else if (!product.version && result?.totalResults > 0) {
+          explanation =
+            `Version unbekannt: der NVD-Abgleich ohne Versionsfilter liefert alle CVE-Kandidaten von ${result.totalResults} für dieses Produkt (max. die ersten 100 ausgewertet). Die meisten davon betreffen vermutlich andere Versionen; jeder Treffer ist nur ein Hinweis.`;
         } else if (!product.cpe) {
           explanation = "Version erkannt, aber kein Produktprofil für den NVD-Abgleich hinterlegt.";
         } else if (!result) {
@@ -255,9 +268,9 @@ window.CapybaraUI = {
         } else if (result.totalResults === 0) {
           explanation =
             "Die NVD hat dieser exakten Produkt-/Versionsangabe keine CVEs zugeordnet. Das bestätigt nicht, dass die Software aktuell oder sicher ist; ein Advisory-Kandidat kann unabhängig davon in der CVE-Liste erscheinen.";
-        } else if (result.totalResults > 100) {
+        } else if (result.truncated) {
           explanation =
-            `${result.totalResults} CVEs insgesamt; die ersten 100 NVD-Ergebnisse wurden ausgewertet. ${result.highSeverityCount} davon haben CVSS über 8,0.`;
+            `${result.totalResults} CVEs insgesamt; ${result.findingsCount} wurden ausgewertet. ${result.highSeverityCount} davon haben CVSS über 8,0.`;
         } else {
           explanation =
             `${result.totalResults} CVEs sind dieser Produkt-/Versionsangabe in der NVD zugeordnet; ${result.highSeverityCount} davon haben CVSS über 8,0. Prüfe bei jedem Treffer die betroffene Version und Herstellerhinweise.`;

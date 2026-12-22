@@ -57,65 +57,74 @@ window.CapybaraDetection = (() => {
     {
       name: "OpenResty",
       category: "Webserver / Nginx-Derivat",
-      expression: /(?:^|[\s,(])openresty\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i
+      expression: /(?:^|[\s,(])openresty\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i,
+      cpe: (version) => `cpe:2.3:a:openresty:openresty:${version}:*:*:*:*:*:*:*`
     },
     {
       name: "LiteSpeed",
       category: "Webserver",
-      expression: /(?:^|[\s,(])litespeed(?: web server)?\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i
+      expression: /(?:^|[\s,(])litespeed(?: web server)?\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i,
+      cpe: (version) => `cpe:2.3:a:litespeedtech:openlitespeed:${version}:*:*:*:*:*:*:*`
     },
     {
       name: "Varnish",
       category: "HTTP-Cache / Reverse-Proxy",
-      expression: /(?:^|[\s,(])varnish\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i
+      expression: /(?:^|[\s,(])varnish\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i,
+      cpe: (version) => `cpe:2.3:a:varnish-cache:varnish_cache:${version}:*:*:*:*:*:*:*`
     },
     {
       name: "Envoy",
       category: "HTTP-Proxy",
-      expression: /(?:^|[\s,(])envoy\/v?(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i
+      expression: /(?:^|[\s,(])envoy\/v?(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i,
+      cpe: (version) => `cpe:2.3:a:envoyproxy:envoy:${version}:*:*:*:*:*:*:*`
     },
     {
       name: "Traefik",
       category: "HTTP-Proxy",
-      expression: /(?:^|[\s,(])traefik\/v?(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i
+      expression: /(?:^|[\s,(])traefik\/v?(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i,
+      cpe: (version) => `cpe:2.3:a:traefik:traefik:${version}:*:*:*:*:*:*:*`
     },
     {
       name: "Gunicorn",
       category: "Python-Application-Server",
-      expression: /(?:^|[\s,(])gunicorn\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i
+      expression: /(?:^|[\s,(])gunicorn\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i,
+      cpe: (version) => `cpe:2.3:a:gunicorn:gunicorn:${version}:*:*:*:*:*:*:*`
     },
     {
       name: "uWSGI",
       category: "Python-Application-Server",
-      expression: /(?:^|[\s,(])uwsgi\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i
+      expression: /(?:^|[\s,(])uwsgi\/(\d+(?:\.\d+){1,3})(?:$|[\s,(])/i,
+      cpe: (version) => `cpe:2.3:a:unbit:uwsgi:${version}:*:*:*:*:*:*:*`
     },
     {
       name: "Eclipse Jetty",
       category: "Java-Application-Server",
-      expression: /(?:^|[\s,(])jetty(?:\(|\/)(\d+(?:\.\d+){1,3})(?:$|[\s,(.)])/i
+      expression: /(?:^|[\s,(])jetty(?:\(|\/)(\d+(?:\.\d+){1,3})(?:$|[\s,(.)])/i,
+      cpe: (version) => `cpe:2.3:a:eclipse:jetty:${version}:*:*:*:*:*:*:*`
     }
   ];
 
+  // Wildcard-CPE: Versionsabgleich ist dann ausdrücklich unbestimmt (siehe cpe-matching).
   const productsWithoutVersion = [
-    ["Apache HTTP Server", /\bapache(?:\/\d| http server\b|$)/i, "Webserver"],
-    ["nginx", /\bnginx\b/i, "Webserver"],
-    ["Microsoft IIS", /\bmicrosoft-iis\b|\biis\b/i, "Webserver"],
-    ["Apache Tomcat", /\b(?:tomcat|apache-coyote)\b/i, "Java-Application-Server"],
-    ["PHP", /\bphp\b/i, "Runtime"],
-    ["OpenSSL", /\bopenssl\b/i, "Kryptografie-Bibliothek"],
-    ["Node.js", /\bnode\.?js\b/i, "Runtime"],
-    ["Caddy", /\bcaddy\b/i, "Webserver"],
-    ["Lighttpd", /\blighttpd\b/i, "Webserver"],
-    ["OpenResty", /\bopenresty\b/i, "Webserver / Nginx-Derivat"],
-    ["Microsoft ASP.NET", /\basp\.net\b|\bx-aspnet-version\b/i, "Web-Framework"],
-    ["Express", /\bexpress\b/i, "Node.js-Framework"],
-    ["WordPress", /\bwordpress\b/i, "CMS"],
-    ["Drupal", /\bdrupal\b/i, "CMS"],
-    ["Joomla", /\bjoomla\b/i, "CMS"],
-    ["Atlassian Confluence", /\bconfluence\b/i, "Collaboration-Software"],
-    ["Atlassian Bitbucket", /\bbitbucket\b/i, "Developer-Platform"],
-    ["Oracle WebLogic", /\bweblogic\b/i, "Java-Application-Server"],
-    ["Microsoft Exchange", /\b(exchange|outlook web access|owa)\b/i, "Mail-Server"]
+    ["Apache HTTP Server", /\bapache(?:\/\d| http server\b|$)/i, "Webserver", "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*"],
+    ["nginx", /\bnginx\b/i, "Webserver", "cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*"],
+    ["Microsoft IIS", /\bmicrosoft-iis\b|\biis\b/i, "Webserver", "cpe:2.3:a:microsoft:iis:*:*:*:*:*:*:*"],
+    ["Apache Tomcat", /\b(?:tomcat|apache-coyote)\b/i, "Java-Application-Server", "cpe:2.3:a:apache:tomcat:*:*:*:*:*:*:*"],
+    ["PHP", /\bphp\b/i, "Runtime", "cpe:2.3:a:php:php:*:*:*:*:*:*:*"],
+    ["OpenSSL", /\bopenssl\b/i, "Kryptografie-Bibliothek", "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*"],
+    ["Node.js", /\bnode\.?js\b/i, "Runtime", "cpe:2.3:a:nodejs:node.js:*:*:*:*:*:*:*"],
+    ["Caddy", /\bcaddy\b/i, "Webserver", "cpe:2.3:a:caddyserver:caddy:*:*:*:*:*:*:*"],
+    ["Lighttpd", /\blighttpd\b/i, "Webserver", "cpe:2.3:a:lighttpd:lighttpd:*:*:*:*:*:*:*"],
+    ["OpenResty", /\bopenresty\b/i, "Webserver / Nginx-Derivat", "cpe:2.3:a:openresty:openresty:*:*:*:*:*:*:*"],
+    ["Microsoft ASP.NET", /\basp\.net\b|\bx-aspnet-version\b/i, "Web-Framework", "cpe:2.3:a:microsoft:asp.net:*:*:*:*:*:*:*"],
+    ["Express", /\bexpress\b/i, "Node.js-Framework", "cpe:2.3:a:openjsf:express:*:*:*:*:*:*:*"],
+    ["WordPress", /\bwordpress\b/i, "CMS", "cpe:2.3:a:wordpress:wordpress:*:*:*:*:*:*:*"],
+    ["Drupal", /\bdrupal\b/i, "CMS", "cpe:2.3:a:drupal:drupal:*:*:*:*:*:*:*"],
+    ["Joomla", /\bjoomla\b/i, "CMS", "cpe:2.3:a:joomla:joomla:*:*:*:*:*:*:*"],
+    ["Atlassian Confluence", /\bconfluence\b/i, "Collaboration-Software", "cpe:2.3:a:atlassian:confluence:*:*:*:*:*:*:*"],
+    ["Atlassian Bitbucket", /\bbitbucket\b/i, "Developer-Platform", "cpe:2.3:a:atlassian:bitbucket:*:*:*:*:*:*:*"],
+    ["Oracle WebLogic", /\bweblogic\b/i, "Java-Application-Server", "cpe:2.3:a:oracle:weblogic:*:*:*:*:*:*:*"],
+    ["Microsoft Exchange", /\b(exchange|outlook web access|owa)\b/i, "Mail-Server", "cpe:2.3:a:microsoft:exchange_server:*:*:*:*:*:*:*"]
   ];
 
   function normalizeHeaders(headers) {
@@ -166,7 +175,7 @@ window.CapybaraDetection = (() => {
       }
     }
 
-    for (const [name, expression, category] of productsWithoutVersion) {
+    for (const [name, expression, category, wildcardCpe] of productsWithoutVersion) {
       if (!products.has(name) && expression.test(text)) {
         products.set(name, {
           name,
@@ -175,7 +184,8 @@ window.CapybaraDetection = (() => {
           confidence: "low",
           versionStatus: "unknown",
           detectionMethod: "Technologiebegriff in HTTP-Response-Headern",
-          source: "HTTP-Header"
+          source: "HTTP-Header",
+          wildcardCpe
         });
       }
     }
