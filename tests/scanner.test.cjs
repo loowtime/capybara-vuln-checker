@@ -78,7 +78,7 @@ test("detects JavaScript library versions from already-loaded asset URLs", async
   };
   context.browser = {
     scripting: {
-      executeScript: async ({ func }) => [{ result: vm.runInNewContext(`(${func.toString()})()`, {
+      executeScript: async ({ func }) => [{ result: await vm.runInNewContext(`(${func.toString()})()`, {
         document,
         URL,
         location: {
@@ -132,7 +132,7 @@ test("passively flags file and path inputs without sending requests", async () =
   };
   context.browser = {
     scripting: {
-      executeScript: async ({ func }) => [{ result: vm.runInNewContext(`(${func.toString()})()`, {
+      executeScript: async ({ func }) => [{ result: await vm.runInNewContext(`(${func.toString()})()`, {
         document,
         URL: LegacyURL,
         location: {
@@ -203,7 +203,7 @@ test("audits third-party assets, frames, and form destinations without requests"
   };
   context.browser = {
     scripting: {
-      executeScript: async ({ func }) => [{ result: vm.runInNewContext(`(${func.toString()})()`, {
+      executeScript: async ({ func }) => [{ result: await vm.runInNewContext(`(${func.toString()})()`, {
         document,
         URL,
         location: {
@@ -280,7 +280,7 @@ test("detects sensitive form fields submitted with GET or to HTTP without readin
   };
   context.browser = {
     scripting: {
-      executeScript: async ({ func }) => [{ result: vm.runInNewContext(`(${func.toString()})()`, {
+      executeScript: async ({ func }) => [{ result: await vm.runInNewContext(`(${func.toString()})()`, {
         document,
         URL,
         location: {
@@ -715,7 +715,7 @@ test("scans the rendered DOM for exposed secrets without transmitting values", a
   context.browser = {
     scripting: {
       executeScript: async ({ func }) => [{
-        result: vm.runInNewContext(`(${func.toString()})()`, {
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
           document,
           URL,
           location: { href: "https://site.example.test/", origin: "https://site.example.test", protocol: "https:" }
@@ -749,7 +749,7 @@ test("detects Drupal version from the generator meta element", async () => {
   context.browser = {
     scripting: {
       executeScript: async ({ func }) => [{
-        result: vm.runInNewContext(`(${func.toString()})()`, {
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
           document,
           URL,
           location: { href: "https://site.example.test/", origin: "https://site.example.test", protocol: "https:" }
@@ -785,7 +785,7 @@ test("flags passive client-side anti-patterns without reading stored values", as
   context.browser = {
     scripting: {
       executeScript: async ({ func }) => [{
-        result: vm.runInNewContext(`(${func.toString()})()`, {
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
           document,
           URL,
           location: { href: "https://site.example.test/", origin: "https://site.example.test", protocol: "https:" },
@@ -807,4 +807,39 @@ test("flags passive client-side anti-patterns without reading stored values", as
   );
   assert.deepEqual(Array.from(storageFinding.technicalEvidence.keyNames), ["localStorage: authToken"]);
   assert(!JSON.stringify(result).includes("value-never-read"));
+});
+
+test("lists sensitive IndexedDB names without reading database contents", async () => {
+  const context = loadModules();
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    forms: [],
+    documentElement: { outerHTML: "" }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          setTimeout,
+          location: { href: "https://site.example.test/", origin: "https://site.example.test", protocol: "https:" },
+          indexedDB: {
+            databases: async () => [
+              { name: "auth-tokens" },
+              { name: "user-preferences" },
+              { name: "jwt-cache" }
+            ]
+          }
+        })
+      }]
+    }
+  };
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const finding = result.security.find((entry) =>
+    entry.title === "Sensible IndexedDB-Datenbanknamen"
+  );
+  assert(finding);
+  assert.deepEqual(Array.from(finding.technicalEvidence.databaseNames), ["auth-tokens", "jwt-cache"]);
 });

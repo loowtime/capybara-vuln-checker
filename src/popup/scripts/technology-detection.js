@@ -207,7 +207,7 @@ window.CapybaraDetection = (() => {
     return [...new Set(hints)];
   }
 
-  function inspectPage() {
+  async function inspectPage() {
     const clientLibraries = [
       {
         name: "JavaScript: jQuery",
@@ -715,6 +715,32 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    try {
+      if (globalThis.indexedDB?.databases) {
+        const databases = await Promise.race([
+          Promise.resolve(globalThis.indexedDB.databases()),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2000))
+        ]);
+        const sensitiveNames = Array.isArray(databases)
+          ? databases
+            .map((database) => database?.name)
+            .filter((name) => typeof name === "string" &&
+              /token|session|auth|jwt|secret|credential|api[-_]?key/i.test(name))
+            .slice(0, 10)
+          : [];
+        if (sensitiveNames.length) {
+          security.push({
+            level: "info",
+            title: "Sensible IndexedDB-Datenbanknamen",
+            detail: `${sensitiveNames.length} IndexedDB-Datenbank(en) deuten anhand des Namens auf Authentifizierungs- oder Geheimnisdaten hin. Es wurden nur Namen gelesen, keine Einträge.`,
+            technicalEvidence: { databaseNames: sensitiveNames }
+          });
+        }
+      }
+    } catch {
+      // Datenbankauflistung kann durch Browser-Einstellungen blockiert sein.
+    }
+
     // Passiver DOM-Scan auf offengelegte Geheimnisse. Werte werden nie vollständig
     // übertragen: nur Typ, Anzahl und eine maskierte Vorschau.
     const secretPageText = pageText;
@@ -756,7 +782,12 @@ window.CapybaraDetection = (() => {
         return total(right) - total(left) || left.origin.localeCompare(right.origin);
       });
 
-    return { components: [...components.values()], security, thirdParties };
+    return {
+      components: [...components.values()],
+      security,
+      thirdParties,
+      sourceMapHints: [...new Set(sourceMapHints)].slice(0, 20)
+    };
   }
 
   async function inspectActivePage(tabId) {

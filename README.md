@@ -45,6 +45,10 @@ Beispieldaten.
   Inline-Skripte ohne Nonce, sensible Schlüsselnamen in localStorage/
   sessionStorage (nur Namen, nie Werte), Development-/Debug-Builds und
   Source-Map-Hinweise im gerenderten Quelltext.
+- **Opt-in-Verifikation**: auf ausdrückliche Zustimmung (Checkbox im Popup)
+  führt der Scan bis zu 6 Head-/GET-Anfragen an die geprüfte Site aus —
+  security.txt unter `/.well-known/` und die Prüfung, ob referenzierte
+  Source-Maps tatsächlich öffentlich ausgeliefert werden.
 - **Berichte & Verlauf**: JSON-/CSV-Export, Druck/PDF über den Browser,
   lokaler Verlauf (30 Snapshots pro Ursprung, nicht synchronisiert, löschbar),
   lokale Filter sowie ein Coverage-Bericht, der pro Lauf dokumentiert, welche
@@ -87,6 +91,7 @@ entfernt und erneut geladen werden.
 - Alles sind **Hinweise, kein Beweis**: ein NVD-CPE-Treffer zeigt nicht, dass
   das System verwundbar ist; ein leerer Befund beweist keine Sicherheit.
   CVSS bewertet die Schwachstelle allgemein, nicht die Website-Konfiguration.
+  Ohne die Opt-in-Checkbox werden keine Anfragen an die Website gesendet.
 - Übertragen werden nur: das CPE an die NVD, Paketname/Ökosystem/Version an
   OSV und CVE-IDs an KEV/EPSS. Keine Website-URL, kein Hostname, keine
   Cookie- oder Formularwerte. NVD-Anfragen laufen nacheinander mit 6,2 s
@@ -111,14 +116,10 @@ entfernt und erneut geladen werden.
 ## Roadmap — offene Feature-Ideen
 
 Kandidaten aus vergleichbaren Tools ([Security-Headers-Inspector],
-[Prizm], [SPA-Pentest-Praxis]); alle im Rahmen des Passive-Designs:
+[Prizm], [SPA-Pentest-Praxis]):
 
-- **IndexedDB-Namen** analog zum Web-Storage-Scan (erfordert asynchrone
-  `indexedDB.databases()`-Auflösung).
-- **Source-Map-Verifikation** über Response-Header der Subressourcen
-  (`SourceMap`/`X-SourceMap`) — bräuchte zusätzliche Requests.
-- **security.txt** unter `/.well-known/`: bräuchte einen Request — nur als
-  ausdrückliches Opt-in realisierbar.
+- **Source-Map-Verifikation über Response-Header** der Subressourcen
+  (`SourceMap`/`X-SourceMap`) — bräuchte zusätzliche Requests je Ressource.
 
 [Security-Headers-Inspector]: https://github.com/DiogoF-Hub/Security-Headers-Inspector
 [Prizm]: https://github.com/fevra-dev/Prizm
