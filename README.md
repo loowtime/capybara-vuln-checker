@@ -12,7 +12,11 @@ Angezeigt werden CVE-Kandidaten samt Status, CVSS und einer nachvollziehbaren
 Einordnung. Werte über 8,0 werden hervorgehoben. Die Erweiterung bewertet
 passiv CSP, HSTS, Clickjacking-/MIME-Schutz, Browser-Policies, Cookie-
 Attribute, Mixed Content, Passwortformulare sowie Drittanbieter-Skripte,
-Stylesheets, Frames und Formularziele. Es werden nur bereits geladene Ressourcen
+Stylesheets, Frames und Formularziele. Ein passiver DOM-Scan erkennt
+offengelegte Geheimnisse (z. B. AWS-, Google-, Stripe-Live-, GitHub-,
+SendGrid- und Slack-Token); dabei werden nur Typ, Anzahl und eine maskierte
+Vorschau übertragen, niemals der vollständige Wert. Es werden nur bereits
+geladene Ressourcen
 betrachtet; die Erweiterung erzeugt keine zusätzlichen Verbindungen zur Website.
 Bei CVEs fasst eine Triage die im Advisory-Text erwähnten Root-/Admin-Rechte
 sowie CVSS-Angriffsvektor, benötigte Privilegien und Nutzerinteraktion zusammen.

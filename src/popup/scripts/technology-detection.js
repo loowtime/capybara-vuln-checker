@@ -281,6 +281,20 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const drupalVersion = generator.match(/\bDrupal\s+(\d+(?:\.\d+){0,2})/i)?.[1];
+    if (drupalVersion) {
+      addComponent({
+        name: "Drupal",
+        category: "CMS",
+        version: drupalVersion,
+        source: "Generator-Metadatum",
+        confidence: "medium",
+        versionStatus: "generator-unverified",
+        detectionMethod: "Generator-Meta-Element im Seiten-DOM",
+        cpe: `cpe:2.3:a:drupal:drupal:${drupalVersion}:*:*:*:*:*:*:*`
+      });
+    }
+
     for (const resource of resourceUrls) {
       let url;
       try {
@@ -626,6 +640,41 @@ window.CapybaraDetection = (() => {
         detail: `Bereits gerenderte ${[...endpointsWithPathInputs].join(" und ")} enthalten Felder oder URL-Parameter mit Datei-/Pfadbezug. Das ist kein Nachweis für Path Traversal. Prüfe serverseitig feste Basisverzeichnisse, erlaubte Dateinamen und kanonische Pfadvalidierung. Es wurden keine Testwerte gesendet.`
       });
     }
+
+    // Passiver DOM-Scan auf offengelegte Geheimnisse. Werte werden nie vollständig
+    // übertragen: nur Typ, Anzahl und eine maskierte Vorschau.
+    const secretPageText = (document.documentElement?.outerHTML ?? "").slice(0, 1000000);
+    const secretPatterns = [
+      ["warning", "AWS-Zugriffsschlüssel (AKIA)", /\bAKIA[0-9A-Z]{16}\b/g],
+      ["warning", "Privater Schlüssel im Seitenquelltext", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g],
+      ["warning", "Google-API-Schlüssel", /\bAIza[0-9A-Za-z_-]{35}\b/g],
+      ["warning", "Stripe-Live-Schlüssel", /\b(?:sk|rk)_live_[0-9a-zA-Z]{24,}\b/g],
+      ["warning", "GitHub-Token", /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g],
+      ["warning", "SendGrid-API-Schlüssel", /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g],
+      ["info", "Slack-Token", /\bxox[bpars]-[0-9a-zA-Z-]{10,}\b/g],
+      ["info", "Bearer-Token im Seitenquelltext", /\bBearer\s+[A-Za-z0-9._~-]{24,}/g],
+      ["info", "JSON-Web-Token im Seitenquelltext", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g]
+    ];
+    const secretFindings = [];
+    for (const [level, label, pattern] of secretPatterns) {
+      const matches = [...new Set(secretPageText.match(pattern) ?? [])];
+      if (!matches.length) continue;
+      secretFindings.push({
+        level,
+        title: `Offengelegtes Geheimnis: ${label}`,
+        detail: `${matches.length} Treffer im bereits gerenderten Seitenquelltext. Prüfe das Deployment: Schlüssel rotieren, aus dem Quelltext entfernen und über Geheimnisverwaltung ausliefern. Der vollständige Wert wurde nicht übertragen.`,
+        source: "Passive DOM-Analyse",
+        detectionMethod: "Musterabgleich im gerenderten DOM ohne zusätzliche Anfragen",
+        confidence: matches.length === 1 && level === "info" ? "low" : "medium",
+        technicalEvidence: {
+          matchCount: matches.length,
+          maskedPreviews: matches.slice(0, 3).map((match) =>
+            `${match.slice(0, 4)}… (Länge ${match.length})`
+          )
+        }
+      });
+    }
+    security.push(...secretFindings);
 
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {

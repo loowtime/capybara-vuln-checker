@@ -701,3 +701,64 @@ test("versionless products carry a wildcard CPE for the NVD fallback", () => {
   assert.equal(aspNet.wildcardCpe, "cpe:2.3:a:microsoft:asp.net:*:*:*:*:*:*:*");
   assert.equal(confluence.wildcardCpe, "cpe:2.3:a:atlassian:confluence:*:*:*:*:*:*:*");
 });
+
+test("scans the rendered DOM for exposed secrets without transmitting values", async () => {
+  const context = loadModules();
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    forms: [],
+    documentElement: {
+      outerHTML: `<p>key AKIAIOSFODNN7EXAMPLE here</p><span>xoxb-123456789012-abcdefghij</span>`
+    }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          location: { href: "https://site.example.test/", origin: "https://site.example.test", protocol: "https:" }
+        })
+      }]
+    }
+  };
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const secretFindings = result.security.filter((finding) =>
+    finding.title.startsWith("Offengelegtes Geheimnis")
+  );
+  assert.equal(secretFindings.length, 2);
+  const aws = secretFindings.find((finding) => finding.title.includes("AWS"));
+  assert.equal(aws.level, "warning");
+  assert.deepEqual(Array.from(aws.technicalEvidence.maskedPreviews), ["AKIA… (Länge 20)"]);
+  const serialized = JSON.stringify(result);
+  assert(!serialized.includes("AKIAIOSFODNN7EXAMPLE"));
+  assert(!serialized.includes("xoxb-123456789012-abcdefghij"));
+});
+
+test("detects Drupal version from the generator meta element", async () => {
+  const context = loadModules();
+  const document = {
+    querySelector: (selector) => selector.includes("generator")
+      ? { content: "Drupal 10.3.1 https://www.drupal.org" }
+      : null,
+    querySelectorAll: () => [],
+    forms: [],
+    documentElement: { outerHTML: "" }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          location: { href: "https://site.example.test/", origin: "https://site.example.test", protocol: "https:" }
+        })
+      }]
+    }
+  };
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const drupal = result.components.find((component) => component.name === "Drupal");
+  assert.equal(drupal.version, "10.3.1");
+  assert.equal(drupal.cpe, "cpe:2.3:a:drupal:drupal:10.3.1:*:*:*:*:*:*:*");
+});
