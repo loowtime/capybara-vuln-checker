@@ -762,3 +762,49 @@ test("detects Drupal version from the generator meta element", async () => {
   assert.equal(drupal.version, "10.3.1");
   assert.equal(drupal.cpe, "cpe:2.3:a:drupal:drupal:10.3.1:*:*:*:*:*:*:*");
 });
+
+test("flags passive client-side anti-patterns without reading stored values", async () => {
+  const context = loadModules();
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: (selector) => {
+      if (selector === "script[src], link[href]") return [
+        { src: "https://site.example.test/assets/react.development.js" },
+        { href: "https://site.example.test/assets/app.js.map" }
+      ];
+      if (selector === "script:not([src])") return [
+        { textContent: "window.parent.postMessage({token: 'x'}, '*')", nonce: "" },
+        { textContent: "console.log('ok')", nonce: "abc" }
+      ];
+      return [];
+    },
+    forms: [],
+    documentElement: { outerHTML: "<script>//# sourceMappingURL=app.js.map</script>" }
+  };
+  const storage = { authToken: "value-never-read", theme: "dark" };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          location: { href: "https://site.example.test/", origin: "https://site.example.test", protocol: "https:" },
+          localStorage: storage,
+          sessionStorage: {}
+        })
+      }]
+    }
+  };
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("postMessage mit Wildcard-Ziel erkannt"));
+  assert(titles.includes("Inline-Skripte ohne Nonce"));
+  assert(titles.includes("Sensible Schlüsselnamen im clientseitigen Speicher"));
+  assert(titles.includes("Entwicklungs-/Debug-Build erkannt"));
+  assert(titles.includes("Source-Map-Hinweis im Seitenquelltext"));
+  const storageFinding = result.security.find((finding) =>
+    finding.title.includes("clientseitigen Speicher")
+  );
+  assert.deepEqual(Array.from(storageFinding.technicalEvidence.keyNames), ["localStorage: authToken"]);
+  assert(!JSON.stringify(result).includes("value-never-read"));
+});

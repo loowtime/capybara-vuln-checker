@@ -41,6 +41,10 @@ Beispieldaten.
   Google-, Stripe-Live-, GitHub-, SendGrid- und Slack-Token, Bearer-Token und
   JWTs. Nur Typ, Anzahl und maskierte Vorschau (`AKIA…`); der vollständige Wert
   verlässt die Seite nie.
+- **Clientseitige Anti-Patterns**: postMessage-Aufrufe mit Wildcard-Ziel,
+  Inline-Skripte ohne Nonce, sensible Schlüsselnamen in localStorage/
+  sessionStorage (nur Namen, nie Werte), Development-/Debug-Builds und
+  Source-Map-Hinweise im gerenderten Quelltext.
 - **Berichte & Verlauf**: JSON-/CSV-Export, Druck/PDF über den Browser,
   lokaler Verlauf (30 Snapshots pro Ursprung, nicht synchronisiert, löschbar),
   lokale Filter sowie ein Coverage-Bericht, der pro Lauf dokumentiert, welche
@@ -104,21 +108,15 @@ entfernt und erneut geladen werden.
   Seitenanalyse) sind optionale Berechtigungen, die erst beim Scan-Start
   angefragt und auf den aktiven Tab beschränkt werden.
 
-## Roadmap — recherchierte Feature-Ideen
+## Roadmap — offene Feature-Ideen
 
 Kandidaten aus vergleichbaren Tools ([Security-Headers-Inspector],
 [Prizm], [SPA-Pentest-Praxis]); alle im Rahmen des Passive-Designs:
 
-- **Exposed Source-Maps**: `.map`-Referenzen in bereits geladenen Ressourcen
-  erkennen (Produktions-Builds mit Quellcode-Hinweis).
-- **postMessage-Risiken**: `targetOrigin: '*'`-Aufrufe mit Token-ähnlichen
-  Daten im Skript-Quelltext suchen.
-- **Tokens in clientseitigen Stores**: Namen und Typ von localStorage-/IndexedDB-
-  Einträgen prüfen — ohne Werte zu lesen.
-- **Debug-/Build-Marker**: Hinweise auf Development-Builds (z. B. React
-  Development, webpack-dev-Header) in geladenen Ressourcen.
-- **Inline-Scripts vs. CSP**: zählen, wie viele Inline-Skripte ohne Nonce/Hash
-  einer vorhandenen CSP widersprechen würden.
+- **IndexedDB-Namen** analog zum Web-Storage-Scan (erfordert asynchrone
+  `indexedDB.databases()`-Auflösung).
+- **Source-Map-Verifikation** über Response-Header der Subressourcen
+  (`SourceMap`/`X-SourceMap`) — bräuchte zusätzliche Requests.
 - **security.txt** unter `/.well-known/`: bräuchte einen Request — nur als
   ausdrückliches Opt-in realisierbar.
 

@@ -641,9 +641,83 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    // Passiver Scan auf clientseitige Anti-Patterns. Werte und Schlüssel von
+    // clientseitigen Stores werden nie gelesen oder übertragen.
+    const pageText = (document.documentElement?.outerHTML ?? "").slice(0, 1000000);
+    const inlineScripts = Array.from(
+      document.querySelectorAll("script:not([src])")
+    ).slice(0, 300);
+    let postMessageWildcard = 0;
+    let inlineWithoutNonce = 0;
+    for (const script of inlineScripts) {
+      const scriptText = (script.textContent ?? "").slice(0, 100000);
+      if (/\.postMessage\s*\(/.test(scriptText) && /['"]\*['"]/.test(scriptText)) {
+        postMessageWildcard += 1;
+      }
+      if (!script.nonce) inlineWithoutNonce += 1;
+    }
+    if (postMessageWildcard) {
+      security.push({
+        level: "info",
+        title: "postMessage mit Wildcard-Ziel erkannt",
+        detail: `${postMessageWildcard} Inline-Skript(e) rufen postMessage mit Ziel-Origin '*' auf. Das ist kein Nachweis einer Schwachstelle; prüfe, ob dabei sensible Daten versendet werden, und beschränke targetOrigin auf die Empfänger-Origin.`
+      });
+    }
+    if (inlineWithoutNonce) {
+      security.push({
+        level: "info",
+        title: "Inline-Skripte ohne Nonce",
+        detail: `${inlineWithoutNonce} Inline-Skript(e) haben kein nonce-Attribut. Eine CSP mit Hashes oder Nonces könnte sie nicht ausführen; ohne schützende CSP sind sie Teil der XSS-Angriffsfläche.`
+      });
+    }
+
+    try {
+      const sensitiveStorageKeys = [];
+      for (const [storeName, store] of [["localStorage", localStorage], ["sessionStorage", sessionStorage]]) {
+        for (const name of Object.keys(store)) {
+          if (/token|session|auth|jwt|secret|credential|api[-_]?key/i.test(name)) {
+            sensitiveStorageKeys.push(`${storeName}: ${name}`);
+          }
+        }
+      }
+      if (sensitiveStorageKeys.length) {
+        security.push({
+          level: "info",
+          title: "Sensible Schlüsselnamen im clientseitigen Speicher",
+          detail: `${sensitiveStorageKeys.length} Schlüsselname(n) deuten auf Authentifizierungs- oder Geheimnisdaten hin. Es wurden nur Namen gelesen, keine Werte. XSS-lesbare Tokens im Web-Storage sind ein häufiger Fund; prüfe Server-Authentifizierung und Ausgabe.`,
+          technicalEvidence: { keyNames: sensitiveStorageKeys.slice(0, 10) }
+        });
+      }
+    } catch {
+      // Speicherzugriff kann durch Browser-Einstellungen blockiert sein.
+    }
+
+    const debugMarkers = resourceUrls.filter((resource) =>
+      /react[-.]development\.js|@vite\/client|webpack-dev-server|livereload|\bdev-server\b|\bng\/_dev\b/i.test(resource)
+    );
+    if (debugMarkers.length) {
+      security.push({
+        level: "info",
+        title: "Entwicklungs-/Debug-Build erkannt",
+        detail: `${debugMarkers.length} geladene Ressource(n) stammen aus einer Entwicklungsumgebung (z. B. React Development, Vite/webpack-Dev-Server). Development-Builds sind größer, langsamer und geben interne Struktur preis.`
+      });
+    }
+
+    const sourceMapHints = [
+      ...pageText.match(/sourceMappingURL=[^\s'"]+/g) ?? [],
+      ...resourceUrls.filter((resource) => /\.map(?:$|[?#])/i.test(resource))
+    ];
+    if (sourceMapHints.length) {
+      security.push({
+        level: "info",
+        title: "Source-Map-Hinweis im Seitenquelltext",
+        detail: `${sourceMapHints.length} Hinweis(e) auf Source-Maps im bereits gerenderten Quelltext. Öffentlich erreichbare Source-Maps geben Original-Quellcode und interne Struktur preis. Prüfe, ob .map-Dateien in Produktion ausgeliefert werden; es wurden keine zusätzlichen Anfragen gesendet.`
+      });
+    }
+
     // Passiver DOM-Scan auf offengelegte Geheimnisse. Werte werden nie vollständig
     // übertragen: nur Typ, Anzahl und eine maskierte Vorschau.
-    const secretPageText = (document.documentElement?.outerHTML ?? "").slice(0, 1000000);
+    const secretPageText = pageText;
     const secretPatterns = [
       ["warning", "AWS-Zugriffsschlüssel (AKIA)", /\bAKIA[0-9A-Z]{16}\b/g],
       ["warning", "Privater Schlüssel im Seitenquelltext", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g],
