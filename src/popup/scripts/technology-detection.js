@@ -388,6 +388,89 @@ window.CapybaraDetection = (() => {
           .map((form) => form.action || location.href)
       }
     ];
+    const sensitiveQueryPatterns = [
+      ["credential", /(?:token|secret|password|passwd|credential|apikey|clientkey|privatekey|authorization|jwt)$/],
+      ["session", /(?:session|sessionid|jsessionid)$|^sid$/],
+      ["personal-data", /(?:email|phone|mobile|ssn|socialsecurity(?:number)?|iban|accountnumber|cardnumber|dateofbirth|birthdate|passport|taxid)/],
+      ["verification-code", /(?:otp|onetimecode|verificationcode|authcode|authorizationcode|codeverifier)$/]
+    ];
+    const sensitiveQueryReferences = new Set();
+    const sensitiveQuerySources = new Set();
+    const sensitiveQueryCategoryCounts = Object.fromEntries(
+      sensitiveQueryPatterns.map(([category]) => [category, 0])
+    );
+    let sensitiveQueryReferenceCount = 0;
+    let sameOriginSensitiveQueryReferences = 0;
+    let crossOriginSensitiveQueryReferences = 0;
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (
+            !["http:", "https:"].includes(target.protocol) ||
+            target.username ||
+            target.password
+          ) {
+            continue;
+          }
+          const matchedParameters = new Map();
+          for (const name of target.searchParams.keys()) {
+            const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+            const match = sensitiveQueryPatterns.find(([, pattern]) => pattern.test(normalized));
+            if (match) matchedParameters.set(normalized, match[0]);
+          }
+          if (!matchedParameters.size) continue;
+
+          const signature = JSON.stringify([
+            routeSource.kind,
+            target.origin,
+            target.pathname,
+            [...matchedParameters.keys()].sort()
+          ]);
+          if (sensitiveQueryReferences.has(signature)) continue;
+          sensitiveQueryReferences.add(signature);
+          sensitiveQueryReferenceCount += 1;
+          sensitiveQuerySources.add(routeSource.kind);
+          if (target.origin === location.origin) {
+            sameOriginSensitiveQueryReferences += 1;
+          } else {
+            crossOriginSensitiveQueryReferences += 1;
+          }
+          for (const category of matchedParameters.values()) {
+            sensitiveQueryCategoryCounts[category] += 1;
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    const sensitiveQueryParameterCount = Object.values(sensitiveQueryCategoryCounts)
+      .reduce((total, count) => total + count, 0);
+    if (sensitiveQueryParameterCount) {
+      const categories = Object.entries(sensitiveQueryCategoryCounts)
+        .filter(([, count]) => count > 0)
+        .map(([category, count]) => `${category}: ${count}`)
+        .join(", ");
+      security.push({
+        level: "warning",
+        title: "Sensitive-looking query parameters in rendered URLs",
+        detail: `${sensitiveQueryParameterCount} parameter name(s) across ${sensitiveQueryReferenceCount} rendered URL reference(s) matched credential, session, personal-data, or verification-code patterns (${categories}). Query values and full URLs are not included. URLs can expose data through browser history, referrers, and server logs; review them manually. This heuristic does not confirm that values are sensitive. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Name-only matching of query parameters in rendered links, forms, and already-loaded resources",
+        confidence: "low",
+        technicalEvidence: {
+          categoryCounts: sensitiveQueryCategoryCounts,
+          urlReferenceCount: sensitiveQueryReferenceCount,
+          sameOriginReferences: sameOriginSensitiveQueryReferences,
+          crossOriginReferences: crossOriginSensitiveQueryReferences,
+          sourceKinds: [...sensitiveQuerySources].sort(),
+          queryValuesIncluded: false,
+          fullUrlsIncluded: false,
+          activeRequests: false
+        }
+      });
+    }
+
     const routePattern = /(?:^|\/)(?:api|graphql|oauth|auth|login|logout|admin|manage|internal|debug|actuator|swagger|openapi|docs?|wp-admin|wp-login\.php|xmlrpc\.php)(?:\/|$)/i;
     const knownRouteSegments = new Set([
       "api", "graphql", "oauth", "auth", "login", "logout", "admin", "manage",

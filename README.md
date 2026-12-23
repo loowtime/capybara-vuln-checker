@@ -40,11 +40,14 @@ requests are sent to the website unless you opt in.
   possible DOM XSS source/sink patterns, and message handlers with no
   recognizable access to `event.origin`. Same-origin API, authentication, and
   administration routes found in rendered links, forms, and resources are
-  reported as reconnaissance hints. Query strings and fragments are omitted,
-  and dynamic path segments are redacted. These patterns are manual review
-  hints, not proof of an exploit. Password forms are passively summarized by
-  method, HTTPS destination, password autocomplete, and CSRF-like hidden field
-  names. Field values are never read and forms are never submitted.
+  reported as reconnaissance hints. Sensitive-looking query parameter names
+  are also flagged in rendered URLs; parameter values and full URLs are not
+  included in findings. Query strings and fragments are omitted from route
+  hints, and dynamic path segments are redacted. These patterns are manual
+  review hints, not proof of an exploit. Password forms are passively
+  summarized by method, HTTPS destination, password autocomplete, and
+  CSRF-like hidden field names. Field values are never read and forms are never
+  submitted.
 - **Secret scan**: passively matches the rendered DOM for AWS, Google, Stripe
   live, GitHub, SendGrid, and Slack tokens, bearer tokens, and JWTs. Only the
   type, count, and a masked preview (such as `AKIA…`) are reported; the full

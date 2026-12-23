@@ -892,6 +892,106 @@ test("maps same-origin API and admin route hints without query data or requests"
   assert.equal(finding.technicalEvidence.activeRequests, false);
 });
 
+test("flags sensitive query parameter names without retaining values or sending requests", async () => {
+  const context = loadModules();
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: (selector) => {
+      if (selector === "script[src], link[href]") return [
+        { src: "https://site.example.test/app.js?access_token=secret-token-value" }
+      ];
+      if (selector === "a[href]") return [
+        { href: "https://site.example.test/callback?session_id=session-value&sort=recent" },
+        { href: "https://external.example.test/track?email=private-email-value" },
+        { href: "https://site.example.test/search?page=2&sort=name" }
+      ];
+      return [];
+    },
+    forms: [{
+      action: "https://site.example.test/verify?otp=private-code-value",
+      querySelector: () => null,
+      querySelectorAll: () => []
+    }],
+    documentElement: { outerHTML: "" }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          fetch: () => assert.fail("Passive query analysis must not send requests"),
+          location: {
+            href: "https://site.example.test/",
+            origin: "https://site.example.test",
+            protocol: "https:"
+          }
+        })
+      }]
+    }
+  };
+
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const finding = result.security.find((entry) =>
+    entry.title === "Sensitive-looking query parameters in rendered URLs"
+  );
+  assert(finding);
+  assert.deepEqual(JSON.parse(JSON.stringify(finding.technicalEvidence.categoryCounts)), {
+    credential: 1,
+    session: 1,
+    "personal-data": 1,
+    "verification-code": 1
+  });
+  assert.equal(finding.technicalEvidence.urlReferenceCount, 4);
+  assert.equal(finding.technicalEvidence.sameOriginReferences, 3);
+  assert.equal(finding.technicalEvidence.crossOriginReferences, 1);
+  assert.deepEqual(Array.from(finding.technicalEvidence.sourceKinds), ["Form", "Link", "Resource"]);
+  const serialized = JSON.stringify(finding);
+  assert(!serialized.includes("secret-token-value"));
+  assert(!serialized.includes("session-value"));
+  assert(!serialized.includes("private-email-value"));
+  assert(!serialized.includes("private-code-value"));
+  assert(!serialized.includes("external.example.test"));
+  assert.equal(finding.technicalEvidence.queryValuesIncluded, false);
+  assert.equal(finding.technicalEvidence.fullUrlsIncluded, false);
+  assert.equal(finding.technicalEvidence.activeRequests, false);
+});
+
+test("ignores routine query parameter names during sensitive URL analysis", async () => {
+  const context = loadModules();
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: (selector) => selector === "a[href]"
+      ? [{ href: "https://site.example.test/search?page=2&sort=name&view=compact" }]
+      : [],
+    forms: [],
+    documentElement: { outerHTML: "" }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          location: {
+            href: "https://site.example.test/",
+            origin: "https://site.example.test",
+            protocol: "https:"
+          }
+        })
+      }]
+    }
+  };
+
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  assert.equal(
+    result.security.some((entry) =>
+      entry.title === "Sensitive-looking query parameters in rendered URLs"
+    ),
+    false
+  );
+});
+
 test("triages JWT metadata locally without exporting token or claim values", async () => {
   const context = loadModules();
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
