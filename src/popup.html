@@ -22,7 +22,7 @@
       </label>
       <label class="authorization">
         <input id="active-checks" type="checkbox">
-        <span>Aktive Verifikation erlauben (bis zu 6 Head-/GET-Anfragen an die geprüfte Site: security.txt und Source-Maps).</span>
+        <span>Low-Impact-HTTP-Prüfung erlauben (max. 10 HEAD-/GET-Anfragen an diese Herkunft; robots.txt-Pfade, bekannte sensible Pfade und Source-Maps, keine Payloads).</span>
       </label>
       <button id="scan" type="button" disabled>Dienste &amp; CVEs prüfen</button>
       <p id="status" role="status" aria-live="polite">
@@ -69,8 +69,9 @@
       <section id="results" aria-label="Mögliche CVEs"></section>
       <section id="coverage" aria-label="Prüfabdeckung und Grenzen"></section>
       <p class="disclaimer">
-        Die Prüfung ist passiv: keine Payloads, Login-Tests oder Exploits.
-        Hinweise ersetzen kein vollständiges Audit und beweisen keine Ausnutzbarkeit.
+        Die Analyse kombiniert passive Hinweise mit optionalen, begrenzten HTTP-Prüfungen.
+        Keine Payloads, Login-Tests oder Exploits. Hinweise ersetzen kein vollständiges
+        Audit und beweisen keine Ausnutzbarkeit.
         Website-Adresse und Hostname werden nicht an NVD oder OSV gesendet;
         OSV erhält nur Paketname und Versionshinweis.
       </p>
@@ -90,6 +91,7 @@
     <script src="popup/scripts/sbom.js"></script>
     <script src="popup/scripts/history.js"></script>
     <script src="popup/scripts/tls-analysis.js"></script>
+    <script src="popup/scripts/active-verification.js"></script>
     <script src="popup/scripts/reports.js"></script>
     <script src="popup/scripts/popup-ui.js"></script>
     <script src="popup/scripts/popup.js"></script>

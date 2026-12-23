@@ -23,16 +23,32 @@ test("marks a complete website scan with all sources available", () => {
     osv: { queries: 1, failed: 0 },
     threatIntel: { required: true, kev: true, epss: true },
     advisory: { matches: 1 },
+    activeChecks: {
+      requested: true,
+      requests: 8,
+      failed: 0,
+      skippedUnsafeSourceMaps: 1,
+      maxRequests: 10
+    },
     history: { state: "recorded" }
   });
 
-  assert.equal(report.checks.length, 8);
+  assert.equal(report.checks.length, 9);
   assert.equal(byLabel(report, "HTTP-Response-Header").state, "complete");
   assert.equal(byLabel(report, "Passive Seitenanalyse").state, "complete");
   assert.equal(byLabel(report, "TLS-Verbindungsmetadaten").state, "complete");
   assert.equal(byLabel(report, "NVD-CPE-Abgleich").state, "complete");
   assert.equal(byLabel(report, "OSV-Paketabgleich").state, "complete");
   assert.equal(byLabel(report, "CISA KEV & FIRST EPSS").state, "complete");
+  assert.equal(byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").state, "complete");
+  assert.match(
+    byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").detail,
+    /8 von maximal 10/
+  );
+  assert.match(
+    byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").detail,
+    /Robots\.txt/
+  );
   assert.equal(byLabel(report, "Kuratierter Advisory-Katalog").state, "complete");
   assert.equal(byLabel(report, "Lokale Scan-Historie").state, "complete");
 });
@@ -45,6 +61,7 @@ test("keeps partial, failed and unavailable sources visible", () => {
     nvd: { queries: 3, failed: 1 },
     osv: { queries: 2, failed: 2 },
     threatIntel: { required: true, kev: true, epss: false },
+    activeChecks: { requested: true, requests: 3, failed: 1, maxRequests: 10 },
     advisory: { matches: 0 },
     history: { state: "failed", detail: "Speicher voll" }
   });
@@ -56,6 +73,7 @@ test("keeps partial, failed and unavailable sources visible", () => {
   assert.match(tls.detail, /TLS-Berechtigung fehlt/);
   assert.equal(byLabel(report, "NVD-CPE-Abgleich").state, "partial");
   assert.equal(byLabel(report, "OSV-Paketabgleich").state, "unavailable");
+  assert.equal(byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").state, "partial");
   const intel = byLabel(report, "CISA KEV & FIRST EPSS");
   assert.equal(intel.state, "partial");
   assert.match(intel.detail, /FIRST EPSS/);
@@ -73,6 +91,7 @@ test("marks missing queries and feeds as skipped instead of failed", () => {
     nvd: { queries: 0, failed: 0 },
     osv: { queries: 0, failed: 0 },
     threatIntel: { required: false },
+    activeChecks: { requested: false, requests: 0, maxRequests: 10 },
     advisory: { matches: 0 },
     history: { state: "skipped" }
   });
@@ -81,6 +100,7 @@ test("marks missing queries and feeds as skipped instead of failed", () => {
   assert.equal(byLabel(report, "NVD-CPE-Abgleich").state, "skipped");
   assert.equal(byLabel(report, "OSV-Paketabgleich").state, "skipped");
   assert.equal(byLabel(report, "CISA KEV & FIRST EPSS").state, "skipped");
+  assert.equal(byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").state, "skipped");
   assert.equal(byLabel(report, "Lokale Scan-Historie").state, "skipped");
 });
 
@@ -103,8 +123,9 @@ test("documents SBOM provenance and partial OSV coverage", () => {
 
 test("defaults to a website report that makes missing data explicit", () => {
   const report = coverage.build();
-  assert.equal(report.checks.length, 8);
+  assert.equal(report.checks.length, 9);
   assert.equal(byLabel(report, "HTTP-Response-Header").state, "unavailable");
   assert.equal(byLabel(report, "TLS-Verbindungsmetadaten").state, "skipped");
+  assert.equal(byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").state, "skipped");
   assert.equal(byLabel(report, "Lokale Scan-Historie").state, "skipped");
 });

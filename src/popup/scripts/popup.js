@@ -73,98 +73,6 @@ function mergeProducts(headerProducts, pageComponents) {
   return products;
 }
 
-// Opt-in-Verifikation: max. 6 Head-/GET-Anfragen an die geprüfte Site.
-async function runActiveChecks(origin, sourceMapHints) {
-  const findings = [];
-  let requests = 0;
-  try {
-    requests += 1;
-    const response = await fetch(`${origin}/.well-known/security.txt`);
-    if (response.ok) {
-      const lines = (await response.text())
-        .split("\n")
-        .filter((line) => /^(?:Contact|Policy|Preferred-Languages):/i.test(line.trim()))
-        .slice(0, 5);
-      findings.push({
-        level: "info",
-        title: "security.txt gefunden",
-        detail: `Die Site stellt /.well-known/security.txt bereit.${lines.length ? ` Felder: ${lines.join(" | ")}` : ""}`,
-        source: "Aktive Verifikation (Opt-in)",
-        detectionMethod: "Abruf von /.well-known/security.txt nach ausdrücklicher Zustimmung",
-        confidence: "high",
-        technicalEvidence: { request: "GET /.well-known/security.txt", statusCode: response.status, fields: lines }
-      });
-    } else {
-      findings.push({
-        level: "info",
-        title: "security.txt nicht verfügbar",
-        detail: `/.well-known/security.txt antwortet mit HTTP ${response.status}. Eine security.txt erleichtert das Melden von Sicherheitsproblemen, ist aber freiwillig.`,
-        source: "Aktive Verifikation (Opt-in)",
-        detectionMethod: "Abruf von /.well-known/security.txt nach ausdrücklicher Zustimmung",
-        confidence: "high",
-        technicalEvidence: { request: "GET /.well-known/security.txt", statusCode: response.status }
-      });
-    }
-  } catch (error) {
-    requests -= 1;
-    findings.push({
-      level: "info",
-      title: "security.txt nicht prüfbar",
-      detail: `Der Abruf schlug fehl: ${error.message}`,
-      source: "Aktive Verifikation (Opt-in)",
-      confidence: "low"
-    });
-  }
-
-  const mapHints = (Array.isArray(sourceMapHints) ? sourceMapHints : []).slice(0, 5);
-  for (const hint of mapHints) {
-    if (requests >= 6) break;
-    requests += 1;
-    let mapUrl;
-    try {
-      mapUrl = new URL(hint, origin).href;
-    } catch {
-      continue;
-    }
-    try {
-      let mapResponse = await fetch(mapUrl, { method: "HEAD" });
-      if (!mapResponse.ok) {
-        mapResponse = await fetch(mapUrl);
-      }
-      if (mapResponse.ok) {
-        findings.push({
-          level: "warning",
-          title: "Source-Map öffentlich ausgeliefert",
-          detail: `Die Source-Map unter ${mapUrl} ist öffentlich abrufbar. Original-Quellcode und interne Struktur sind dadurch offen zugänglich; Source-Maps aus Produktion entfernen.`,
-          source: "Aktive Verifikation (Opt-in)",
-          detectionMethod: "Head-/GET-Prüfung einer im DOM referenzierten Source-Map nach ausdrücklicher Zustimmung",
-          confidence: "high",
-          technicalEvidence: { request: `GET ${mapUrl}`, statusCode: mapResponse.status }
-        });
-      } else {
-        findings.push({
-          level: "info",
-          title: "Source-Map nicht öffentlich ausgeliefert",
-          detail: `Die referenzierte Source-Map (${mapUrl}) antwortet mit HTTP ${mapResponse.status} — im Produktionsdeployment vermutlich korrekt entfernt.`,
-          source: "Aktive Verifikation (Opt-in)",
-          detectionMethod: "Head-/GET-Prüfung einer im DOM referenzierten Source-Map nach ausdrücklicher Zustimmung",
-          confidence: "medium",
-          technicalEvidence: { request: mapUrl, statusCode: mapResponse.status }
-        });
-      }
-    } catch (error) {
-      findings.push({
-        level: "info",
-        title: "Source-Map nicht prüfbar",
-        detail: `Der Abruf von ${mapUrl} schlug fehl: ${error.message}`,
-        source: "Aktive Verifikation (Opt-in)",
-        confidence: "low"
-      });
-    }
-  }
-  return findings;
-}
-
 function uniqueFindings(findings) {
   const unique = new Map();
 
@@ -450,11 +358,21 @@ async function scanWebsite() {
       exposure: "browser-observed"
     });
     const allFindings = CapybaraRemediation.enrichAll(prioritizedFindings, observedAt);
-    const activeChecks = [];
+    let activeVerification = {
+      findings: [],
+      requests: 0,
+      failedRequests: 0,
+      skippedUnsafeSourceMaps: 0,
+      maxRequests: CapybaraActiveVerification.MAX_REQUESTS
+    };
     if (activeChecksElement.checked) {
       statusElement.textContent =
-        "Aktive Verifikation: security.txt und Source-Maps werden geprüft …";
-      activeChecks.push(...await runActiveChecks(url.origin, pageInspection.sourceMapHints ?? []));
+        `Aktive Low-Impact-Prüfung: same-origin Endpunkte und Source-Maps ` +
+        `(max. ${activeVerification.maxRequests} Anfragen) …`;
+      activeVerification = await CapybaraActiveVerification.run(
+        url.origin,
+        pageInspection.sourceMapHints ?? []
+      );
     }
     const posture = [
       ...CapybaraPosture.assessResponse(
@@ -470,7 +388,7 @@ async function scanWebsite() {
         url.protocol === "https:"
       ),
       ...pageInspection.security,
-      ...activeChecks
+      ...activeVerification.findings
     ].map((finding) => CapybaraEvidence.attach({
       ...finding,
       source: finding.source ?? "Passive HTTP-Header-/DOM-Prüfung",
@@ -534,6 +452,13 @@ async function scanWebsite() {
         epss: intel.availability?.epss
       },
       advisory: { matches: advisoryMatches },
+      activeChecks: {
+        requested: activeChecksElement.checked,
+        requests: activeVerification.requests,
+        failed: activeVerification.failedRequests,
+        skippedUnsafeSourceMaps: activeVerification.skippedUnsafeSourceMaps,
+        maxRequests: activeVerification.maxRequests
+      },
       history: historyState
     });
     CapybaraUI.renderCoverage(coverageElement, coverage);

@@ -191,6 +191,52 @@ window.CapybaraCoverage = (() => {
     );
   }
 
+  function activeCheck(input) {
+    if (!input || input.requested !== true) {
+      return entry(
+        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "skipped",
+        "Nicht aktiviert; es wurden keine zusätzlichen Website-Anfragen ausgelöst."
+      );
+    }
+    const requests = count(input.requests);
+    const failed = Math.min(count(input.failed), requests);
+    const maxRequests = count(input.maxRequests);
+    const details =
+      `${requests} von maximal ${maxRequests} HEAD-/GET-Anfragen an denselben Origin; ` +
+      "Robots.txt-Pfade werden nicht weiter abgerufen; keine Payloads, Credentials oder weiterverfolgten Redirects.";
+    if (!requests) {
+      return entry(
+        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "unavailable",
+        "Prüfung war aktiviert, aber es wurde keine Anfrage ausgeführt."
+      );
+    }
+    const skipped = count(input.skippedUnsafeSourceMaps);
+    const skippedDetail = skipped
+      ? ` ${skipped} nicht gleich-origin-konforme oder URL-authentifizierte Source-Map-Referenz(en) wurden übersprungen.`
+      : "";
+    if (!failed) {
+      return entry(
+        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "complete",
+        `${details}${skippedDetail}`
+      );
+    }
+    if (failed === requests) {
+      return entry(
+        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "unavailable",
+        `${failed} Anfrage(n) schlugen fehl.${skippedDetail}`
+      );
+    }
+    return entry(
+      "Opt-in Low-Impact-HTTP-Prüfungen",
+      "partial",
+      `${failed} von ${requests} Anfrage(n) schlugen fehl.${skippedDetail}`
+    );
+  }
+
   function sbomCheck(input) {
     if (!input || typeof input !== "object") {
       return entry(
@@ -228,6 +274,7 @@ window.CapybaraCoverage = (() => {
         headerCheck(source.headers),
         pageCheck(source.pageAnalysis),
         tlsCheck(source.tls),
+        activeCheck(source.activeChecks),
         queryCheck("NVD-CPE-Abgleich", source.nvd, "NVD"),
         queryCheck("OSV-Paketabgleich", source.osv, "OSV"),
         threatIntelCheck(source.threatIntel),

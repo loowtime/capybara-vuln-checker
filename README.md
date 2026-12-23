@@ -8,16 +8,15 @@ Eine passive Firefox-Erweiterung, die auf eigenen oder ausdrücklich autorisiert
 geprüften Websites Update- und Sicherheits-Hinweise liefert: erkannte
 Produkt-/Versions-Kombinationen werden über CPE mit der NVD abgeglichen,
 ergänzt um OSV, einen kuratierten Advisory-Katalog sowie CISA KEV und FIRST
-EPSS. Es werden keine zusätzlichen Verbindungen zur Website aufgebaut, nichts
-gescannt und nichts gesendet. Die CVE-/Versionsangaben im Screenshot sind
-Beispieldaten.
+EPSS. Ohne Opt-in werden keine zusätzlichen Verbindungen zur Website aufgebaut.
+Die CVE-/Versionsangaben im Screenshot sind Beispieldaten.
 
 ## Funktionen
 
 - **Passiv**: ausgewählte Response-Header der Hauptseite, bereits geladene
   DOM-Ressourcen und (optional) TLS-Metadaten des ohnehin laufenden Requests.
-  Kein Crawling, keine aktiven Schwachstellenprüfungen, keine Ports, keine
-  Exploits.
+  Kein Crawling, keine Payloads, keine Login-Tests, keine Ports und keine
+  Exploit-Ausführung.
 - **Technologieerkennung** aus Server-Bannern, Generator-Meta und Asset-URLs:
   nginx, Apache, IIS, Tomcat, PHP, OpenSSL, Node.js, Caddy, Lighttpd,
   OpenResty, LiteSpeed, Varnish, Envoy, Traefik, Gunicorn, uWSGI, Jetty,
@@ -53,10 +52,18 @@ Beispieldaten.
   Inline-Skripte ohne Nonce, sensible Schlüsselnamen in localStorage/
   sessionStorage (nur Namen, nie Werte), Development-/Debug-Builds und
   Source-Map-Hinweise im gerenderten Quelltext.
-- **Opt-in-Verifikation**: auf ausdrückliche Zustimmung (Checkbox im Popup)
-  führt der Scan bis zu 6 Head-/GET-Anfragen an die geprüfte Site aus —
-  security.txt unter `/.well-known/` und die Prüfung, ob referenzierte
-  Source-Maps tatsächlich öffentlich ausgeliefert werden.
+- **Opt-in Low-Impact-HTTP-Prüfung**: nach ausdrücklicher Zustimmung maximal
+  10 HEAD-/GET-Anfragen ausschließlich an denselben Origin. Geprüft werden
+  `security.txt`, `robots.txt` (begrenzte `Disallow`- und gleich-origin
+  Sitemap-Hinweise), feste Pfade für `.env`, `.git/HEAD`, `backup.zip`,
+  `swagger.json` und `openapi.json` sowie gleich-origin Source-Maps.
+  Redirects werden nicht verfolgt, Credentials nicht gesendet und sensible
+  Antwortinhalte nicht gelesen. `security.txt` und `robots.txt` werden zur
+  Auswertung auf jeweils maximal 4 KiB begrenzt. Aus `robots.txt` gefundene
+  Pfade werden nicht weiter abgerufen; Sitemap-URLs werden nicht verfolgt.
+  Nicht gleich-origin-konforme und URL-authentifizierte Source-Maps werden
+  übersprungen. Treffer sind Kandidaten zur manuellen Verifikation, keine
+  bestätigten Schwachstellen.
 - **Berichte & Verlauf**: JSON-/CSV-Export, Druck/PDF über den Browser,
   lokaler Verlauf (30 Snapshots pro Ursprung, nicht synchronisiert, löschbar),
   lokale Filter sowie ein Coverage-Bericht, der pro Lauf dokumentiert, welche
@@ -99,7 +106,8 @@ entfernt und erneut geladen werden.
 - Alles sind **Hinweise, kein Beweis**: ein NVD-CPE-Treffer zeigt nicht, dass
   das System verwundbar ist; ein leerer Befund beweist keine Sicherheit.
   CVSS bewertet die Schwachstelle allgemein, nicht die Website-Konfiguration.
-  Ohne die Opt-in-Checkbox werden keine Anfragen an die Website gesendet.
+  Ohne die Opt-in-Checkbox werden keine zusätzlichen Prüfpfad-Anfragen an die
+  Website gesendet.
 - Übertragen werden nur: das CPE an die NVD, Paketname/Ökosystem/Version an
   OSV und CVE-IDs an KEV/EPSS. Keine Website-URL, kein Hostname, keine
   Cookie- oder Formularwerte. NVD-Anfragen laufen nacheinander mit 6,2 s
@@ -117,21 +125,14 @@ entfernt und erneut geladen werden.
   `onHeadersReceived`-Ereignis; solche Fehler können nicht zuverlässig
   klassifiziert werden. TLS-Metadaten verlassen den Browser nicht, sind aber
   in JSON-/CSV-Exporten enthalten.
-- `webRequestBlocking` (nur TLS-Scan) und `scripting` (nur passive
-  Seitenanalyse) sind optionale Berechtigungen, die erst beim Scan-Start
-  angefragt und auf den aktiven Tab beschränkt werden.
+- `webRequestBlocking` (TLS-Metadaten), `scripting` (passive Seitenanalyse)
+  und der Host-Zugriff für die Opt-in-HTTP-Prüfung sind optionale Berechtigungen,
+  die erst beim Scan-Start angefragt werden.
 
-## Roadmap — offene Feature-Ideen
-
-Kandidaten aus vergleichbaren Tools ([Security-Headers-Inspector],
-[Prizm], [SPA-Pentest-Praxis]):
-
-- **Source-Map-Verifikation über Response-Header** der Subressourcen
-  (`SourceMap`/`X-SourceMap`) — bräuchte zusätzliche Requests je Ressource.
-
-[Security-Headers-Inspector]: https://github.com/DiogoF-Hub/Security-Headers-Inspector
-[Prizm]: https://github.com/fevra-dev/Prizm
-[SPA-Pentest-Praxis]: https://www.precursorsecurity.com/services/offensive-security/penetration-testing/single-page-application-spa
+Die aktive HTTP-Prüfung läuft nur nach separater Zustimmung und ausschließlich
+am bestätigten Seiten-Origin. Ohne diese Option werden keine zusätzlichen
+Prüfpfad-Anfragen an die Website gesendet. Der normale Scan lädt die Seite zur
+passiven Header-Erfassung einmal neu.
 
 ## Entwicklung und Tests
 
