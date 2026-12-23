@@ -55,8 +55,8 @@ window.CapybaraHistory = (() => {
     );
     const tlsFields = [
       ["Status", "state"],
-      ["Protokoll", "protocolVersion"],
-      ["Cipher-Suite", "cipherSuite"]
+      ["Protocol", "protocolVersion"],
+      ["Cipher suite", "cipherSuite"]
     ];
     const previousCertificate = previous.tls?.certificate ?? {};
     const currentCertificate = current.tls?.certificate ?? {};
@@ -67,7 +67,7 @@ window.CapybaraHistory = (() => {
     );
     if (previousCertificate.fingerprintSha256 !== currentCertificate.fingerprintSha256) {
       tlsChanges.push({
-        field: "Zertifikat-Fingerprint",
+        field: "Certificate fingerprint",
         from: previousCertificate.fingerprintSha256 ?? null,
         to: currentCertificate.fingerprintSha256 ?? null
       });
@@ -94,10 +94,10 @@ window.CapybaraHistory = (() => {
 
   async function record(origin, data, storage = globalThis.browser?.storage?.local) {
     if (!storage || !normalizeOrigin(origin)) {
-      throw new Error("Lokale Scan-Historie ist nicht verfügbar.");
+      throw new Error("Local scan history is unavailable.");
     }
     if (!Array.isArray(data?.findings) || !Array.isArray(data?.components)) {
-      throw new Error("Scan-Daten für die lokale Historie sind ungültig.");
+      throw new Error("Scan data for local history is invalid.");
     }
     const key = keyForOrigin(origin);
     const stored = await storage.get(key);
@@ -159,7 +159,7 @@ window.CapybaraHistory = (() => {
 
   async function clear(origin, storage = globalThis.browser?.storage?.local) {
     if (!storage || !normalizeOrigin(origin)) {
-      throw new Error("Lokale Scan-Historie ist nicht verfügbar.");
+      throw new Error("Local scan history is unavailable.");
     }
     await storage.remove(keyForOrigin(origin));
   }

@@ -144,11 +144,11 @@ test("identifies old protocols and Firefox-reported certificate problems", () =>
   assert.deepEqual(
     JSON.parse(JSON.stringify(report.issues.map((issue) => issue.title))),
     [
-      "Firefox bewertet die TLS-Verbindung als schwach",
-      "Veraltete TLS-Protokollversion",
-      "Zertifikat passt nicht zum Hostnamen",
-      "Zertifikat ist aktuell nicht gültig",
-      "Zertifikatskette ist nicht vertrauenswürdig"
+      "Firefox considers the TLS connection weak",
+      "Outdated TLS protocol version",
+      "Certificate does not match the hostname",
+      "Certificate is currently invalid",
+      "Certificate chain is not trusted"
     ]
   );
 });
@@ -168,20 +168,20 @@ test("warns about certificates that are not yet valid, expiring soon, or expired
       start: timestamp("2026-11-02T00:00:00.000Z"),
       end: timestamp("2027-01-01T00:00:00.000Z")
     }).issues[0].title,
-    "Zertifikat ist noch nicht gültig"
+    "Certificate is not yet valid"
   );
   const expiring = assessCertificate({
     start: timestamp("2026-01-01T00:00:00.000Z"),
     end: timestamp("2026-11-11T00:00:00.000Z")
   }).issues[0];
-  assert.equal(expiring.title, "Zertifikat läuft bald ab");
+  assert.equal(expiring.title, "Certificate expires soon");
   assert.equal(expiring.evidence.daysRemaining, 10);
   assert.equal(
     assessCertificate({
       start: timestamp("2026-01-01T00:00:00.000Z"),
       end: timestamp("2026-10-31T00:00:00.000Z")
     }).issues[0].title,
-    "Zertifikat ist abgelaufen"
+    "Certificate has expired"
   );
   assert.equal(
     assessCertificate({
@@ -194,9 +194,9 @@ test("warns about certificates that are not yet valid, expiring soon, or expired
 
 test("reports insecure HTTP and unavailable or malformed TLS data explicitly", () => {
   const tls = loadTls();
-  assert.equal(tls.assess({ state: "insecure" }).issues[0].title, "Verbindung ist nicht verschlüsselt");
+  assert.equal(tls.assess({ state: "insecure" }).issues[0].title, "Connection is not encrypted");
   assert.equal(tls.assess(null).available, false);
-  assert.equal(tls.assess(null).reason.includes("Berechtigung"), true);
+  assert.equal(tls.assess(null).reason.includes("permission"), true);
   assert.equal(tls.assess(null, "permission denied").reason, "permission denied");
   assert.equal(tls.assess({ state: "unexpected" }).metadata.state, "unknown");
   assert.equal(tls.sanitizeSecurityInfo(null), null);
@@ -261,7 +261,7 @@ test("background captures TLS only when requested and only for the main frame", 
   const passiveResponse = await passivePromise;
   assert.equal(withoutTls.securityInfoCalls(), 0);
   assert.equal(passiveResponse.tls, null);
-  assert.match(passiveResponse.tlsError, /Berechtigung fehlt/);
+  assert.match(passiveResponse.tlsError, /permission is missing/);
 });
 
 test("scan history tracks TLS protocol and certificate changes", () => {
@@ -296,6 +296,6 @@ test("scan history tracks TLS protocol and certificate changes", () => {
 
   assert.deepEqual(
     JSON.parse(JSON.stringify(changes.tlsChanges.map((item) => item.field))),
-    ["Protokoll", "Cipher-Suite", "Zertifikat-Fingerprint"]
+    ["Protocol", "Cipher suite", "Certificate fingerprint"]
   );
 });

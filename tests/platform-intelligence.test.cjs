@@ -29,13 +29,13 @@ test("evidence retains unverified version status and adds source and timestamp",
   const platform = loadPlatform();
   const evidence = platform.CapybaraEvidence.attach({
     id: "CVE-2025-1234",
-    source: "NVD-CPE-Abgleich",
+    source: "NVD CPE lookup",
     product: "nginx",
     productVersion: "1.24.0",
     technicalEvidence: { versionStatus: "header-observed-unverified" }
   }, { observedAt: "2026-11-01T10:00:00.000Z" });
 
-  assert.equal(evidence.source, "NVD-CPE-Abgleich");
+  assert.equal(evidence.source, "NVD CPE lookup");
   assert.equal(evidence.observedAt, "2026-11-01T10:00:00.000Z");
   assert.equal(evidence.technicalEvidence.versionStatus, "header-observed-unverified");
   assert.equal(evidence.confidence, "medium");
@@ -50,8 +50,8 @@ test("risk treats negative KEV results correctly and reduces weak matches", () =
     confidence: "medium",
     matchConfidence: { level: "medium", score: 60 }
   });
-  assert.equal(negativeKev.level, "niedrig");
-  assert.doesNotMatch(negativeKev.reasons.join(" "), /CISA führt/);
+  assert.equal(negativeKev.level, "low");
+  assert.doesNotMatch(negativeKev.reasons.join(" "), /CISA lists/);
 
   const weakKnownExploited = CapybaraRisk.prioritize({
     score: 9.8,
@@ -59,9 +59,9 @@ test("risk treats negative KEV results correctly and reduces weak matches", () =
     kev: { known: true },
     confidence: "low",
     matchConfidence: { level: "low", score: 35 },
-    attackHints: ["Netzwerk-Vektor"]
+    attackHints: ["Network vector"]
   });
-  assert.equal(weakKnownExploited.level, "mittel");
+  assert.equal(weakKnownExploited.level, "medium");
   assert.ok(weakKnownExploited.decision);
 
   const verifiedKnownExploited = CapybaraRisk.prioritize({
@@ -69,9 +69,9 @@ test("risk treats negative KEV results correctly and reduces weak matches", () =
     kev: { known: true },
     confidence: "high",
     matchConfidence: { level: "high", score: 90 },
-    attackHints: ["Netzwerk-Vektor"]
+    attackHints: ["Network vector"]
   });
-  assert.equal(verifiedKnownExploited.level, "kritisch");
+  assert.equal(verifiedKnownExploited.level, "critical");
 });
 
 test("exploit-tagged NVD references inform reasons and same-priority ordering", () => {
@@ -94,8 +94,8 @@ test("exploit-tagged NVD references inform reasons and same-priority ordering", 
   ]);
 
   assert.equal(findings[0].id, "CVE-2026-10002");
-  assert.match(findings[0].risk.reasons.join(" "), /Exploit-Tag/);
-  assert.match(findings[0].risk.reasons.join(" "), /nicht verifiziert/);
+  assert.match(findings[0].risk.reasons.join(" "), /tagged as an exploit/);
+  assert.match(findings[0].risk.reasons.join(" "), /unverified/);
   assert.equal(findings[0].risk.level, findings[1].risk.level);
 });
 
@@ -110,7 +110,7 @@ test("parses valid KEV records and ignores malformed identifiers", () => {
   });
   assert.equal(records.size, 1);
   assert.equal(records.get("CVE-2024-12345").dateAdded, "2024-01-01");
-  assert.throws(() => CapybaraThreatIntel.parseKevFeed({ vulnerabilities: {} }), /Format/);
+  assert.throws(() => CapybaraThreatIntel.parseKevFeed({ vulnerabilities: {} }), /format/);
 });
 
 test("ignores malformed EPSS rows and accepts only valid scores", async () => {
@@ -136,8 +136,8 @@ test("ignores malformed EPSS rows and accepts only valid scores", async () => {
     percentile: null,
     date: null
   });
-  await assert.rejects(CapybaraThreatIntel.fetchEpss(null), /Liste von CVE-IDs/);
-  await assert.rejects(CapybaraThreatIntel.enrichFindings(null), /Liste von Befunden/);
+  await assert.rejects(CapybaraThreatIntel.fetchEpss(null), /list of CVE IDs/);
+  await assert.rejects(CapybaraThreatIntel.enrichFindings(null), /list of findings/);
 });
 
 test("enriches CVEs with KEV and EPSS and marks valid no-match results", async () => {
@@ -245,9 +245,9 @@ test("parses nested CycloneDX and SPDX package URLs without confirming deploymen
 
 test("SBOM parser rejects malformed, unsupported and conflicting inputs", () => {
   const { CapybaraSbom } = loadPlatform();
-  assert.throws(() => CapybaraSbom.parse(""), /leer/);
-  assert.throws(() => CapybaraSbom.parse("{"), /gültiges JSON/);
-  assert.throws(() => CapybaraSbom.parse(JSON.stringify({ bomFormat: "Other", components: [] })), /Unbekanntes SBOM/);
+  assert.throws(() => CapybaraSbom.parse(""), /empty/);
+  assert.throws(() => CapybaraSbom.parse("{"), /valid JSON/);
+  assert.throws(() => CapybaraSbom.parse(JSON.stringify({ bomFormat: "Other", components: [] })), /Unknown SBOM format/);
   assert.throws(() => CapybaraSbom.parse("x".repeat(5 * 1024 * 1024 + 1)), /5 MiB/);
 
   const parsed = CapybaraSbom.parse(JSON.stringify({
@@ -295,7 +295,7 @@ test("NVD handles malformed response entries, duplicate CVEs, and invalid input"
       ]
     })
   }));
-  await assert.rejects(CapybaraNvd.fetchProductCves("invalid"), /CPE-2\.3/);
+  await assert.rejects(CapybaraNvd.fetchProductCves("invalid"),   /CPE 2\.3/);
   const result = await CapybaraNvd.fetchProductCves("cpe:2.3:a:nginx:nginx:1.24.0:*:*:*:*:*:*:*");
   assert.equal(result.findings.length, 2);
   assert.equal(result.findings[0].id, "CVE-2024-22222");
@@ -340,7 +340,7 @@ test("history recognizes version-only changes and supports clearing local state"
   assert.equal((await CapybaraHistory.read("https://example.test", storage)).length, 0);
   await assert.rejects(
     CapybaraHistory.record("https://example.test/path", { findings: [], components: [] }, storage),
-    /nicht verfügbar/
+    /unavailable/
   );
 });
 
@@ -354,14 +354,14 @@ test("CSV report aligns headers, protects spreadsheet formulas and includes evid
     detectionMethod: "CPE",
     observedAt: "2026-11-01T00:00:00.000Z",
     technicalEvidence: { versionStatus: "unverified" },
-    remediation: { action: "Patch prüfen", priority: "hoch", slaDays: 7 },
-    risk: { level: "hoch", reasons: ["KEV"] }
+    remediation: { action: "Review the patch", priority: "high", slaDays: 7 },
+    risk: { level: "high", reasons: ["KEV"] }
   }]);
   const [header, row] = csv.split("\r\n");
   assert.equal(header.split(",").length, row.split(",").length);
   assert.match(csv, /'=HYPERLINK/);
   assert.match(csv, /versionStatus/);
-  assert.match(csv, /Patch prüfen/);
+  assert.match(csv, /Review the patch/);
 });
 
 test("CSV report exports TLS metadata even when there are no CVE findings", () => {

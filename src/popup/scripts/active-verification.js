@@ -24,27 +24,27 @@ window.CapybaraActiveVerification = (() => {
   const SENSITIVE_PATHS = [
     {
       path: "/.env",
-      label: ".env-Umgebungsdatei",
+      label: ".env environment file",
       contentTypes: ["text/plain", "application/octet-stream"]
     },
     {
       path: "/.git/HEAD",
-      label: "Git-Metadaten",
+      label: "Git metadata",
       contentTypes: ["text/plain"]
     },
     {
       path: "/backup.zip",
-      label: "Backup-Archiv",
+      label: "Backup archive",
       contentTypes: ["application/zip", "application/x-zip-compressed", "application/octet-stream"]
     },
     {
       path: "/swagger.json",
-      label: "Swagger-API-Beschreibung",
+      label: "Swagger API definition",
       contentTypes: ["application/json"]
     },
     {
       path: "/openapi.json",
-      label: "OpenAPI-Beschreibung",
+      label: "OpenAPI definition",
       contentTypes: ["application/json", "application/yaml", "text/yaml"]
     }
   ];
@@ -62,8 +62,8 @@ window.CapybaraActiveVerification = (() => {
       level,
       title,
       detail,
-      source: "Aktive Verifikation (Opt-in)",
-      detectionMethod: "Begrenzte same-origin HEAD-/GET-Prüfung ohne Payloads",
+      source: "Active verification (opt-in)",
+      detectionMethod: "Bounded same-origin HEAD/GET check without payloads",
       confidence: level === "warning" ? "medium" : "low",
       technicalEvidence: {
         request,
@@ -133,10 +133,10 @@ window.CapybaraActiveVerification = (() => {
       !["http:", "https:"].includes(base.protocol) ||
       base.origin !== origin
     ) {
-      throw new Error("Aktive Prüfungen benötigen den bestätigten HTTP-/HTTPS-Origin.");
+      throw new Error("Active checks require the confirmed HTTP or HTTPS origin.");
     }
     if (typeof fetcher !== "function") {
-      throw new Error("Für die aktive Prüfung ist keine Fetch-Funktion verfügbar.");
+      throw new Error("No fetch function is available for active checks.");
     }
 
     const crawlEnabled = options?.crawl === true;
@@ -155,7 +155,7 @@ window.CapybaraActiveVerification = (() => {
         : fixedRequests >= MAX_REQUESTS;
       if (requests >= MAX_TOTAL_REQUESTS || purposeLimitReached) return null;
       if (!["HEAD", "GET"].includes(method)) {
-        throw new Error("Aktive Prüfungen erlauben ausschließlich HEAD und GET.");
+        throw new Error("Active checks allow only HEAD and GET requests.");
       }
       const target = new URL(url);
       if (
@@ -164,7 +164,7 @@ window.CapybaraActiveVerification = (() => {
         target.username ||
         target.password
       ) {
-        throw new Error("Aktive Prüfung außerhalb des bestätigten Origins verweigert.");
+        throw new Error("Active check outside the confirmed origin was blocked.");
       }
       requests += 1;
       if (purpose === "crawl") crawlRequests += 1;
@@ -188,8 +188,8 @@ window.CapybaraActiveVerification = (() => {
       if (response && redirectWasNotFollowed(response)) {
         findings.push(finding(
           "info",
-          "security.txt wegen Redirect nicht verifiziert",
-          "Der Redirect wurde aus Sicherheitsgründen nicht verfolgt.",
+          "security.txt was not verified because of a redirect",
+          "The redirect was not followed for safety.",
           `GET ${path}`,
           response.status
         ));
@@ -201,16 +201,16 @@ window.CapybaraActiveVerification = (() => {
           .slice(0, 5);
         findings.push(finding(
           "info",
-          "security.txt gefunden",
-          `Die Site stellt ${path} bereit.${lines.length ? ` Felder: ${lines.join(" | ")}` : ""}`,
+          "security.txt found",
+          `The site provides ${path}.${lines.length ? ` Fields: ${lines.join(" | ")}` : ""}`,
           `GET ${path}`,
           response.status
         ));
       } else if (response) {
         findings.push(finding(
           "info",
-          "security.txt nicht verfügbar",
-          `${path} antwortet mit HTTP ${response.status}. Eine security.txt erleichtert das Melden von Sicherheitsproblemen, ist aber freiwillig.`,
+          "security.txt is unavailable",
+          `${path} returned HTTP ${response.status}. A security.txt file can make it easier to report security issues, but it is optional.`,
           `GET ${path}`,
           response.status
         ));
@@ -218,8 +218,8 @@ window.CapybaraActiveVerification = (() => {
     } catch (error) {
       findings.push(finding(
         "info",
-        "security.txt nicht prüfbar",
-        `Der Abruf schlug fehl: ${error.message}`,
+        "security.txt could not be checked",
+        `The request failed: ${error.message}`,
         "GET /.well-known/security.txt",
         null
       ));
@@ -274,13 +274,13 @@ window.CapybaraActiveVerification = (() => {
         const sitemaps = [...sitemapHints].slice(0, 3);
         if (paths.length || sitemaps.length) {
           const hints = [
-            paths.length ? `Disallow-Pfade: ${paths.join(", ")}` : "",
-            sitemaps.length ? `Sitemap-Pfade: ${sitemaps.join(", ")}` : ""
+            paths.length ? `Disallowed paths: ${paths.join(", ")}` : "",
+            sitemaps.length ? `Sitemap paths: ${sitemaps.join(", ")}` : ""
           ].filter(Boolean).join(". ");
           findings.push(finding(
             "info",
-            "Robots.txt enthält Recon-Pfadhinweise",
-            `${hints}. Diese Einträge sind kein Zugriffsschutz; die genannten Pfade wurden nicht abgerufen.`,
+            "robots.txt contains reconnaissance path hints",
+            `${hints}. These entries are not access controls; the listed paths were not fetched.`,
             `GET ${path}`,
             response.status,
             contentType(response),
@@ -291,8 +291,8 @@ window.CapybaraActiveVerification = (() => {
     } catch (error) {
       findings.push(finding(
         "info",
-        "robots.txt nicht prüfbar",
-        `Der Abruf schlug fehl: ${error.message}`,
+        "robots.txt could not be checked",
+        `The request failed: ${error.message}`,
         "GET /robots.txt",
         null
       ));
@@ -318,8 +318,8 @@ window.CapybaraActiveVerification = (() => {
         if ([401, 403].includes(response.status)) {
           findings.push(finding(
             "info",
-            "Sensibler Endpunkt antwortet mit Zugriffsschutz",
-            `${endpoint.label} antwortet mit HTTP ${response.status}. Das weist auf einen erreichbaren, aber zugriffsgeschützten Pfad hin; Berechtigungen bei autorisierter Prüfung manuell bewerten.`,
+            "Sensitive endpoint is access-controlled",
+            `${endpoint.label} returned HTTP ${response.status}. This suggests the path is reachable but access-controlled; assess authorization during an approved review.`,
             requestDescription,
             response.status,
             type || null
@@ -331,8 +331,8 @@ window.CapybaraActiveVerification = (() => {
         ) {
           findings.push(finding(
             "warning",
-            "Möglicherweise öffentlich erreichbarer sensibler Endpunkt",
-            `${endpoint.label} antwortet mit HTTP ${response.status} und passendem Inhaltstyp. Der Antwortinhalt wurde nicht gelesen; prüfe den Endpunkt manuell und entferne versehentlich veröffentlichte Dateien.`,
+            "Potentially exposed sensitive endpoint",
+            `${endpoint.label} returned HTTP ${response.status} with a matching content type. The response body was not read; review the endpoint manually and remove any unintentionally exposed files.`,
             requestDescription,
             response.status,
             type
@@ -341,8 +341,8 @@ window.CapybaraActiveVerification = (() => {
       } catch (error) {
         findings.push(finding(
           "info",
-          "Sensibler Endpunkt nicht prüfbar",
-          `Die Prüfung von ${endpoint.path} schlug fehl: ${error.message}`,
+          "Sensitive endpoint could not be checked",
+          `Checking ${endpoint.path} failed: ${error.message}`,
           `${method} ${endpoint.path}`,
           null
         ));
@@ -389,8 +389,8 @@ window.CapybaraActiveVerification = (() => {
         if (redirectWasNotFollowed(response)) {
           findings.push(finding(
             "info",
-            "Source-Map wegen Redirect nicht verifiziert",
-            "Der Redirect wurde nicht verfolgt; die Zieladresse wurde nicht kontaktiert.",
+            "Source map was not verified because of a redirect",
+            "The redirect was not followed, and the destination was not contacted.",
             `${method} ${mapUrl.pathname}`,
             response.status
           ));
@@ -400,11 +400,11 @@ window.CapybaraActiveVerification = (() => {
           findings.push(finding(
             isSourceMapContent ? "warning" : "info",
             isSourceMapContent
-              ? "Source-Map öffentlich ausgeliefert"
-              : "Source-Map-Inhaltstyp nicht bestätigt",
+              ? "Source map is publicly served"
+              : "Source map content type was not confirmed",
             isSourceMapContent
-              ? `Die Source-Map unter ${mapUrl.pathname} antwortet mit HTTP ${response.status}. Original-Quellcode und interne Struktur können dadurch offengelegt werden; prüfe die Datei manuell.`
-              : `Die referenzierte URL antwortet mit HTTP ${response.status}, liefert aber keinen üblichen Source-Map-Inhaltstyp${type ? ` (${type})` : ""}. Ein Treffer ist nicht bestätigt.`,
+              ? `The source map at ${mapUrl.pathname} returned HTTP ${response.status}. This may expose original source code and internal structure; review the file manually.`
+              : `The referenced URL returned HTTP ${response.status}, but did not return a typical source map content type${type ? ` (${type})` : ""}. The finding is unconfirmed.`,
             `${method} ${mapUrl.pathname}`,
             response.status,
             type || null
@@ -412,8 +412,8 @@ window.CapybaraActiveVerification = (() => {
         } else {
           findings.push(finding(
             "info",
-            "Source-Map nicht öffentlich ausgeliefert",
-            `Die referenzierte Source-Map (${mapUrl.pathname}) antwortet mit HTTP ${response.status}.`,
+            "Source map is not publicly served",
+            `The referenced source map (${mapUrl.pathname}) returned HTTP ${response.status}.`,
             `${method} ${mapUrl.pathname}`,
             response.status
           ));
@@ -421,8 +421,8 @@ window.CapybaraActiveVerification = (() => {
       } catch (error) {
         findings.push(finding(
           "info",
-          "Source-Map nicht prüfbar",
-          `Der Abruf von ${mapUrl.pathname} schlug fehl: ${error.message}`,
+          "Source map could not be checked",
+          `The request for ${mapUrl.pathname} failed: ${error.message}`,
           `${method} ${mapUrl.pathname}`,
           null
         ));
@@ -568,9 +568,9 @@ window.CapybaraActiveVerification = (() => {
         ) || depthLimitReached;
         findings.push(finding(
           "info",
-          "Begrenzter Same-Origin-Crawl abgeschlossen",
-          `${crawlPages} HTML-Seite(n) gelesen, höchstens ${MAX_CRAWL_PAGES} angefragt, maximale Tiefe ${MAX_CRAWL_DEPTH}. ${crawlRequestFailures} Crawl-Anfrage(n) schlugen fehl, ${parseFailures} HTML-Seite(n) konnten nicht ausgewertet werden; Query-Links, robots.txt-Pfade und aktionsartige Pfade wurden ausgelassen.${truncated ? " Der Crawl wurde durch ein festes Limit begrenzt." : ""} Es wurden nur GET-Anfragen ohne Cookies/Credentials gesendet; Redirects wurden nicht verfolgt, Formulare und Payloads nicht übermittelt. Loginformulare wurden nur erkannt.`,
-          "Anonymer HTML-Link-Crawl",
+          "Bounded same-origin crawl completed",
+          `${crawlPages} HTML page(s) read, with at most ${MAX_CRAWL_PAGES} requested and a maximum depth of ${MAX_CRAWL_DEPTH}. ${crawlRequestFailures} crawl request(s) failed, and ${parseFailures} HTML page(s) could not be analyzed. Query links, robots.txt paths, and action-like paths were skipped.${truncated ? " The crawl stopped at a fixed limit." : ""} Only GET requests were sent without cookies or credentials. Redirects were not followed, and forms and payloads were not submitted. Login forms were only detected.`,
+          "Anonymous HTML link crawl",
           null,
           null,
           {

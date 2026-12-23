@@ -31,7 +31,7 @@ window.CapybaraOsv = {
           ? vulnerability.summary
           : typeof vulnerability.details === "string"
             ? vulnerability.details.slice(0, 300)
-            : "Keine Beschreibung verfügbar.";
+            : "No description available.";
         const severity = typeof vulnerability.database_specific?.severity === "string"
           ? vulnerability.database_specific.severity
           : null;
@@ -46,7 +46,7 @@ window.CapybaraOsv = {
           status: "OSV",
           source: `OSV/${component.osvPackage.ecosystem}`,
           sourceUrl: `https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}`,
-          detectionMethod: "Exakte OSV-Paketkoordinate und deklarierte/erkannte Version abgefragt",
+          detectionMethod: "Queried the exact OSV package coordinate and declared or detected version",
           product: component.name,
           productVersion: component.version,
           confidence: component.confidence ?? "low",
@@ -58,8 +58,8 @@ window.CapybaraOsv = {
           },
           impactHints: window.CapybaraNvd.assessImpact(description),
           assessment: fromSbom
-            ? `OSV ordnet die deklarierte SBOM-Version diesem Advisory zu. Paket und Version müssen im Deployment verifiziert werden.${severity ? ` OSV-Einstufung: ${severity}.` : ""}`
-            : `OSV ordnet diese Paketversion dem Advisory zu. Die erkannte Versionsnummer ist ein nicht verifizierter Hinweis.${severity ? ` OSV-Einstufung: ${severity}.` : ""}`,
+            ? `OSV associates the declared SBOM version with this advisory. Verify the package and version in the deployment.${severity ? ` OSV severity: ${severity}.` : ""}`
+            : `OSV associates this package version with the advisory. The detected version is an unverified hint.${severity ? ` OSV severity: ${severity}.` : ""}`,
           potentiallyAffected: true,
           relatedIds: aliases.filter((alias) => alias !== id)
         };
@@ -76,17 +76,17 @@ window.CapybaraOsv = {
         version: component.version
       })
     });
-    if (!response.ok) throw new Error(`OSV antwortet mit HTTP ${response.status}.`);
+    if (!response.ok) throw new Error(`OSV returned HTTP ${response.status}.`);
     const data = await response.json();
     if (data?.vulns !== undefined && !Array.isArray(data.vulns)) {
-      throw new Error("OSV-Antwort hat ein unerwartetes Format.");
+      throw new Error("OSV returned an unexpected response format.");
     }
     return this.mapVulnerabilities(data.vulns ?? [], component);
   },
 
   async lookupPackages(components) {
     if (!Array.isArray(components)) {
-      throw new Error("OSV-Batch benötigt eine Liste von Komponenten.");
+      throw new Error("An OSV batch requires a list of components.");
     }
     const valid = components.filter((component) => this.normalizeComponent(component));
     const resultsByComponent = new Map(components.map((component) => [component, []]));
@@ -103,16 +103,16 @@ window.CapybaraOsv = {
         })
       });
       if (!response.ok) {
-        throw new Error(`OSV antwortet mit HTTP ${response.status}.`);
+        throw new Error(`OSV returned HTTP ${response.status}.`);
       }
       const data = await response.json();
       if (!Array.isArray(data?.results) || data.results.length !== batch.length) {
-        throw new Error("OSV-Batch-Antwort hat ein unerwartetes Format.");
+        throw new Error("OSV batch returned an unexpected response format.");
       }
       batch.forEach((component, index) => {
         const vulns = data.results[index]?.vulns;
         if (vulns !== undefined && !Array.isArray(vulns)) {
-          throw new Error("OSV-Batch-Ergebnis enthält ein ungültiges Advisory-Format.");
+          throw new Error("The OSV batch response contains an invalid advisory format.");
         }
         resultsByComponent.set(
           component,

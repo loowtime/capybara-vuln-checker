@@ -6,7 +6,7 @@ window.CapybaraNvd = (() => {
       score: 5.9,
       cvss: "CVSS 3.1",
       status: "Analyzed",
-      description: "SQL-Injection-Risiko in WP_Query durch unzureichende Bereinigung von author__not_in.",
+      description: "SQL injection risk in WP_Query due to insufficient sanitization of author__not_in.",
       versionRanges: [
         ["6.8.0", "6.8.6"],
         ["6.9.0", "6.9.5"],
@@ -19,7 +19,7 @@ window.CapybaraNvd = (() => {
       score: 9.8,
       cvss: "CVSS 3.1",
       status: "Analyzed",
-      description: "REST-API-Batch-Route-Confusion in Kombination mit CVE-2026-60137.",
+      description: "REST API batch route confusion combined with CVE-2026-60137.",
       versionRanges: [
         ["6.9.0", "6.9.5"],
         ["7.0.0", "7.0.2"]
@@ -31,7 +31,7 @@ window.CapybaraNvd = (() => {
       score: 9.2,
       cvss: "CVSS 4.0",
       status: "Analyzed",
-      description: "Fehlerhafte Behandlung von Out-of-Memory-Zuständen kann zu unsicherem Request-Speicherzustand führen.",
+      description: "Improper handling of out-of-memory conditions may leave request memory in an unsafe state.",
       versionRanges: [
         ["7.3.0", "8.2.35"],
         ["8.3.0", "8.3.36"],
@@ -45,7 +45,7 @@ window.CapybaraNvd = (() => {
       score: 9.2,
       cvss: "CVSS 4.0",
       status: "Analyzed",
-      description: "Fehlerhafte globale Zustände können nach der Freigabe auf Request-Speicher verweisen.",
+      description: "Improper global state handling may reference request memory after it has been freed.",
       versionRanges: [
         ["5.4.0", "8.2.35"],
         ["8.3.0", "8.3.36"],
@@ -55,46 +55,46 @@ window.CapybaraNvd = (() => {
     },
     {
       id: "CVE-2025-12057",
-      product: "WordPress-Plugin: waveplayer",
+      product: "WordPress plugin: waveplayer",
       score: 9.8,
       cvss: "CVSS 3.1",
       status: "Deferred",
-      description: "Fehlende Autorisierungs- und Dateivalidierungsprüfungen im WavePlayer-Plugin.",
+      description: "Missing authorization and file validation checks in the WavePlayer plugin.",
       slug: ["waveplayer"],
-      affected: "Versionen vor 3.8.0",
+      affected: "Versions before 3.8.0",
       versionRange: ["0", "3.8.0"]
     },
     {
       id: "CVE-2020-36847",
-      product: "WordPress-Plugin: simple-file-list",
+      product: "WordPress plugin: simple-file-list",
       score: 9.8,
       cvss: "CVSS 3.1",
       status: "Analyzed",
-      description: "Simple File List Plugin ist bis einschließlich Version 4.2.2 von einer Remote-Code-Ausführung betroffen.",
+      description: "The Simple File List plugin is affected by remote code execution through version 4.2.2.",
       slug: ["simple-file-list"],
-      affected: "Versionen bis einschließlich 4.2.2",
+      affected: "Versions through 4.2.2",
       versionRange: ["0", "4.2.3"]
     },
     {
       id: "CVE-2025-13486",
-      product: "WordPress-Plugin: acf-extended",
+      product: "WordPress plugin: acf-extended",
       score: 9.8,
       cvss: "CVSS 3.1",
       status: "Deferred",
-      description: "Remote-Code-Ausführung im Advanced Custom Fields: Extended-Plugin.",
+      description: "Remote code execution in the Advanced Custom Fields: Extended plugin.",
       slug: ["acf-extended"],
-      affected: "Versionen 0.9.0.5 bis einschließlich 0.9.1.1",
+      affected: "Versions 0.9.0.5 through 0.9.1.1",
       versionRange: ["0.9.0.5", "0.9.1.2"]
     },
     {
       id: "CVE-2025-6389",
-      product: "WordPress-Plugin: sneeit-framework",
+      product: "WordPress plugin: sneeit-framework",
       score: 9.8,
       cvss: "CVSS 3.1",
       status: "Deferred",
-      description: "Remote-Code-Ausführung im Sneeit-Framework-Plugin.",
+      description: "Remote code execution in the Sneeit Framework plugin.",
       slug: ["sneeit-framework", "sneeit"],
-      affected: "Versionen bis einschließlich 8.3",
+      affected: "Versions through 8.3",
       versionRange: ["0", "8.4"]
     },
     {
@@ -103,9 +103,9 @@ window.CapybaraNvd = (() => {
       score: 10.0,
       cvss: "CVSS 4.0",
       status: "Analyzed",
-      description: "JCE-Editor-Schwachstelle kann das Anlegen unautorisierter Profile und das Hochladen ausführbaren Codes ermöglichen.",
+      description: "A JCE editor vulnerability may allow unauthorized profile creation and upload of executable code.",
       slug: ["jce"],
-      affected: "Betroffene JCE-Version anhand des Hersteller-Advisory prüfen."
+      affected: "Check the vendor advisory to identify affected JCE versions."
     }
   ];
 
@@ -137,12 +137,12 @@ window.CapybaraNvd = (() => {
     const text = description ?? "";
     const hints = [];
     if (/\bprivilege escalation\b|\b(?:escalate|elevate)(?:s|d)? (?:user )?privileges?\b/i.test(text)) {
-      hints.push("Privilege-Eskalation im Advisory erwähnt");
+      hints.push("Privilege escalation mentioned in advisory");
     }
     if (
       /\b(?:root|superuser|administrator|administrative|admin)\s+(?:access|privileges?|rights?)\b|\b(?:gain|obtain|achieve|escalate|elevate)(?:s|d)?\s+(?:to\s+)?(?:root|superuser|administrator|admin)\b|\b(?:execute|run)(?:s|ning)?\s+(?:arbitrary\s+)?(?:code|commands?)\s+as\s+root\b/i.test(text)
     ) {
-      hints.push("Root-/Admin-Zugriff im Advisory erwähnt");
+      hints.push("Root or admin access mentioned in advisory");
     }
     return hints;
   }
@@ -157,15 +157,15 @@ window.CapybaraNvd = (() => {
     );
     const hints = [];
     const attackVector = {
-      N: "Netzwerk-Vektor",
-      A: "Angrenzendes Netzwerk",
-      L: "Lokaler Zugriff erforderlich",
-      P: "Physischer Zugriff erforderlich"
+      N: "Network vector",
+      A: "Adjacent network",
+      L: "Local access required",
+      P: "Physical access required"
     }[metrics.get("AV")];
     if (attackVector) hints.push(attackVector);
-    if (metrics.get("PR") === "N") hints.push("Keine Privilegien erforderlich");
-    else if (metrics.get("Au") === "N") hints.push("Keine Anmeldung erforderlich");
-    if (metrics.get("UI") === "N") hints.push("Keine Nutzerinteraktion erforderlich");
+    if (metrics.get("PR") === "N") hints.push("No privileges required");
+    else if (metrics.get("Au") === "N") hints.push("No authentication required");
+    if (metrics.get("UI") === "N") hints.push("No user interaction required");
     return hints;
   }
 
@@ -279,13 +279,13 @@ window.CapybaraNvd = (() => {
       if (component.version && hasKnownRange && !affected) continue;
       const versionMessage = component.version
         ? affected
-          ? `Versionshinweis ${component.version} liegt im hinterlegten Bereich (${advisory.affected}); Version und Patchstand im Deployment verifizieren.`
+          ? `Version hint ${component.version} is within the listed range (${advisory.affected}); verify the version and patch level in the deployment.`
           : hasKnownRange
             ? affected === null
-              ? `Versionshinweis ${component.version} ist nicht sicher vergleichbar; Bereich ${advisory.affected} manuell prüfen.`
-              : `Versionshinweis ${component.version} liegt nicht im hinterlegten Bereich (${advisory.affected}); Version im Deployment verifizieren.`
-            : `Versionshinweis ${component.version}; für dieses Advisory ist kein verlässlicher Versionsbereich hinterlegt. Herstellerhinweise prüfen.`
-        : `Version unbekannt. ${advisory.affected}`;
+              ? `Version hint ${component.version} cannot be compared reliably; review range ${advisory.affected} manually.`
+              : `Version hint ${component.version} is outside the listed range (${advisory.affected}); verify the version in the deployment.`
+            : `Version hint ${component.version}; no reliable version range is available for this advisory. Review vendor guidance.`
+        : `Version unknown. ${advisory.affected}`;
       findings.push({
         id: advisory.id,
         score: advisory.score,
@@ -294,10 +294,10 @@ window.CapybaraNvd = (() => {
         published: null,
         status: advisory.status,
         product: component.name,
-        productVersion: component.version ?? "unbekannt",
-        source: "Kuratiertes Advisory",
+        productVersion: component.version ?? "unknown",
+        source: "Curated advisory",
         sourceUrl: `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(advisory.id)}`,
-        detectionMethod: "Abgleich der sichtbaren Produktkennung mit dem lokalen Advisory-Katalog",
+        detectionMethod: "Matching the visible product identifier against the local advisory catalog",
         impactHints: assessImpact(advisory.description),
         assessment: versionMessage,
         confidence: "low",
@@ -319,7 +319,7 @@ window.CapybaraNvd = (() => {
 
   async function fetchProductCves(cpe, options = {}) {
     if (typeof cpe !== "string" || !cpe.startsWith("cpe:2.3:")) {
-      throw new Error("NVD benötigt einen gültigen CPE-2.3-Namen.");
+      throw new Error("NVD requires a valid CPE 2.3 name.");
     }
     const seenIds = new Set();
     const findings = [];
@@ -334,7 +334,7 @@ window.CapybaraNvd = (() => {
       startIndex += NVD_PAGE_SIZE
     ) {
       if (startIndex > 0) {
-        // NVD-Drosselung: ohne API-Schlüssel gelten 5 Anfragen pro 30-Sekunden-Fenster.
+        // NVD rate limit: without an API key, 5 requests are allowed per 30-second window.
         if (
           Number.isFinite(options.pageDelay)
             ? options.pageDelay > 0
@@ -357,13 +357,13 @@ window.CapybaraNvd = (() => {
       );
       if (!response.ok) {
         throw new Error(response.status === 404
-          ? "Die NVD hat die Abfrageparameter nicht akzeptiert."
-          : `NVD antwortet mit HTTP ${response.status}.`);
+          ? "NVD did not accept the query parameters."
+          : `NVD returned HTTP ${response.status}.`);
       }
 
       const data = await response.json();
       if (!data || !Array.isArray(data.vulnerabilities)) {
-        throw new Error("NVD-Antwort hat ein unerwartetes Format.");
+        throw new Error("NVD returned an unexpected response format.");
       }
       if (!data.vulnerabilities.length) break;
       totalResults = Number.isInteger(data.totalResults) && data.totalResults >= 0
@@ -388,7 +388,7 @@ window.CapybaraNvd = (() => {
           item?.lang === "en" && typeof item.value === "string"
         )?.value ??
           (typeof descriptions[0]?.value === "string" ? descriptions[0].value : null) ??
-          "Keine Beschreibung verfügbar.";
+          "No description available.";
         return {
           id: cve.id,
           score: cvss?.score ?? null,
@@ -399,12 +399,12 @@ window.CapybaraNvd = (() => {
           description,
           published: cve.published,
           status: cve.vulnStatus ?? "Unknown",
-          source: "NVD-CPE-Abgleich",
-          detectionMethod: "CPE-Abfrage für passiv beobachtetes Produkt und Versionshinweis",
+          source: "NVD CPE lookup",
+          detectionMethod: "CPE query for a passively observed product and version hint",
           confidence: "medium",
           technicalEvidence: {
             cveStatus: cve.vulnStatus ?? "Unknown",
-            cpeMatch: "CPE-Name wurde an NVD übermittelt; NVD-Eintrag beweist keine tatsächliche Verwundbarkeit.",
+            cpeMatch: "The CPE name was sent to NVD; an NVD entry does not prove that the deployment is vulnerable.",
             nvdExploitReferences: getExploitReferences(cve.references)
           }
         };

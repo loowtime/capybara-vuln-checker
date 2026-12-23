@@ -16,8 +16,8 @@ const findings = [
     product: "WordPress",
     productVersion: "6.8.1",
     description: "SQL-Injection in WP_Query",
-    source: "NVD-CPE-Abgleich",
-    risk: { level: "hoch" },
+    source: "NVD CPE lookup",
+    risk: { level: "high" },
     kev: { known: true },
     relatedIds: ["GHSA-aaaa"]
   },
@@ -26,8 +26,8 @@ const findings = [
     product: "nginx",
     productVersion: "1.24.0",
     description: "HTTP/2 request handling issue",
-    source: "NVD-CPE-Abgleich",
-    risk: { level: "mittel" },
+    source: "NVD CPE lookup",
+    risk: { level: "medium" },
     kev: { known: false }
   },
   {
@@ -35,7 +35,7 @@ const findings = [
     product: "JavaScript: Lodash",
     description: "Prototype pollution",
     source: "OSV/npm",
-    risk: { level: "niedrig" },
+    risk: { level: "low" },
     kev: null,
     relatedIds: ["CVE-2026-0003"]
   }
@@ -51,14 +51,14 @@ test("filters case-insensitively by ID, product, description and alias", () => {
 });
 
 test("combines priority and KEV filters with free-text search", () => {
-  assert.deepEqual(ids(view.filter(findings, { priority: "hoch" })), ["CVE-2026-0001"]);
+  assert.deepEqual(ids(view.filter(findings, { priority: "high" })), ["CVE-2026-0001"]);
   assert.deepEqual(ids(view.filter(findings, { kevOnly: true })), ["CVE-2026-0001"]);
   assert.deepEqual(
-    ids(view.filter(findings, { priority: "mittel", query: "nginx" })),
+    ids(view.filter(findings, { priority: "medium", query: "nginx" })),
     ["CVE-2026-0002"]
   );
   assert.deepEqual(
-    ids(view.filter(findings, { priority: "hoch", query: "nginx" })),
+    ids(view.filter(findings, { priority: "high", query: "nginx" })),
     []
   );
 });
@@ -69,7 +69,7 @@ test("reports whether a filter is active and ignores invalid criteria", () => {
   assert.equal(view.isActive({ priority: "" }), false);
   assert.equal(view.isActive({ kevOnly: false }), false);
   assert.equal(view.isActive({ query: "nginx" }), true);
-  assert.equal(view.isActive({ priority: "hoch" }), true);
+  assert.equal(view.isActive({ priority: "high" }), true);
   assert.equal(view.isActive({ kevOnly: true }), true);
   assert.equal(view.isActive(null), false);
 });

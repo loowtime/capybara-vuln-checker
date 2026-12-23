@@ -2,7 +2,7 @@ window.CapybaraUI = {
   renderTls(element, report, observedAt) {
     element.replaceChildren();
     const heading = document.createElement("h2");
-    heading.textContent = "TLS-Verbindungsprüfung";
+    heading.textContent = "TLS connection";
     const result = document.createElement("div");
     result.className = "tls-result";
     const status = document.createElement("strong");
@@ -19,17 +19,17 @@ window.CapybaraUI = {
       const metadata = report.metadata;
       const facts = document.createElement("dl");
       const entries = [
-        ["Protokoll", metadata.protocolVersion],
-        ["Cipher-Suite", metadata.cipherSuite],
-        ["Schlüsselaustausch", metadata.keaGroupName],
-        ["Signatur", metadata.signatureSchemeName],
-        ["HSTS laut Firefox", metadata.hsts === null ? null : metadata.hsts ? "aktiv" : "nicht aktiv"],
+        ["Protocol", metadata.protocolVersion],
+        ["Cipher suite", metadata.cipherSuite],
+        ["Key exchange", metadata.keaGroupName],
+        ["Signature", metadata.signatureSchemeName],
+        ["HSTS reported by Firefox", metadata.hsts === null ? null : metadata.hsts ? "enabled" : "not enabled"],
         ["Certificate Transparency", metadata.certificateTransparencyStatus],
-        ["Zertifikat", metadata.certificate?.subject],
-        ["Aussteller", metadata.certificate?.issuer],
-        ["Gültig ab", metadata.certificate?.validity?.start],
-        ["Gültig bis", metadata.certificate?.validity?.end],
-        ["SHA-256-Fingerprint", metadata.certificate?.fingerprintSha256]
+        ["Certificate", metadata.certificate?.subject],
+        ["Issuer", metadata.certificate?.issuer],
+        ["Valid from", metadata.certificate?.validity?.start],
+        ["Valid until", metadata.certificate?.validity?.end],
+        ["SHA-256 fingerprint", metadata.certificate?.fingerprintSha256]
       ];
       for (const [label, value] of entries) {
         if (value === null || value === undefined || value === "") continue;
@@ -50,14 +50,14 @@ window.CapybaraUI = {
         const title = document.createElement("strong");
         title.textContent = issue.title;
         const detail = document.createElement("span");
-        detail.textContent = ` — ${issue.detail}`;
+        detail.textContent = `: ${issue.detail}`;
         const source = document.createElement("small");
         source.textContent =
           ` · ${issue.source} · ${issue.confidence} · ${issue.observedAt}`;
         item.append(title, detail, source);
         const evidence = document.createElement("details");
         const evidenceSummary = document.createElement("summary");
-        evidenceSummary.textContent = "Technischer Nachweis";
+        evidenceSummary.textContent = "Technical evidence";
         const evidenceValue = document.createElement("pre");
         evidenceValue.textContent = JSON.stringify(issue.technicalEvidence ?? {}, null, 2);
         evidence.append(evidenceSummary, evidenceValue);
@@ -68,15 +68,15 @@ window.CapybaraUI = {
     } else if (report.available && report.metadata.state === "secure") {
       const summary = document.createElement("p");
       summary.textContent =
-        "Firefox meldet keine TLS-Auffälligkeit in den erfassten Verbindungs- und Zertifikatsdaten. Das ist kein vollständiger TLS-Konfigurationstest.";
+        "Firefox reported no TLS issues in the captured connection and certificate data. This is not a full TLS configuration test.";
       result.append(summary);
     }
 
     const timestamp = document.createElement("small");
     timestamp.textContent =
-      `Quelle: ${report.source ?? "Firefox webRequest"} · ` +
-      `Erfasst: ${new Date(observedAt).toLocaleString("de-DE")} · ` +
-      "nur Hauptseiten-Verbindung, keine zusätzlichen TLS-Verbindungen";
+      `Source: ${report.source ?? "Firefox webRequest"} · ` +
+      `Observed: ${new Date(observedAt).toLocaleString("en-US")} · ` +
+      "main page connection only; no additional TLS connections";
     result.append(timestamp);
     element.append(heading, result);
   },
@@ -86,13 +86,13 @@ window.CapybaraUI = {
     const disclosure = document.createElement("details");
     disclosure.className = "section-disclosure";
     const summary = document.createElement("summary");
-    summary.textContent = `Erkannte CMS, Plugins & Bibliotheken · ${components.length}`;
+    summary.textContent = `Detected CMS, plugins, and libraries · ${components.length}`;
     disclosure.append(summary);
 
     if (!components.length) {
       const empty = document.createElement("p");
       empty.textContent =
-        "Keine CMS-/Plugin-Versionen in Generator-Metadaten oder geladenen Ressourcen erkannt.";
+        "No CMS or plugin versions were detected in generator metadata or loaded resources.";
       disclosure.append(empty);
       element.append(disclosure);
       return;
@@ -105,8 +105,8 @@ window.CapybaraUI = {
       title.textContent = component.name;
       const details = document.createElement("p");
       details.textContent = `${component.category} · ${
-        component.version ? `Versionshinweis ${component.version} (nicht verifiziert)` : "Version unbekannt"
-      } · ${component.source} · Vertrauen: ${component.confidence ?? "unbekannt"}`;
+        component.version ? `Version hint ${component.version} (unverified)` : "Version unknown"
+      } · ${component.source} · Confidence: ${component.confidence ?? "unknown"}`;
       item.append(title, details);
 
       if (component.note) {
@@ -128,11 +128,11 @@ window.CapybaraUI = {
     const disclosure = document.createElement("details");
     disclosure.className = "section-disclosure";
     const summary = document.createElement("summary");
-    summary.textContent = `Drittanbieter-Ressourcen · ${items.length} Herkunft(en)`;
+    summary.textContent = `Third-party resources · ${items.length} origin(s)`;
     const intro = document.createElement("p");
     intro.className = "third-party-intro";
     intro.textContent =
-      "Aggregiert aus bereits geladenen Skripten, Stylesheets und Frames. Es wurden keine zusätzlichen Anfragen gesendet; angezeigt wird nur der Ursprung, kein vollständiger Pfad.";
+      "Aggregated from scripts, stylesheets, and frames that are already loaded. No additional requests were sent. Only the origin is shown, not the full path.";
     disclosure.append(summary, intro);
 
     for (const item of items) {
@@ -143,12 +143,12 @@ window.CapybaraUI = {
       const detail = document.createElement("p");
       const missingSri = (item.scriptsWithoutSri ?? 0) + (item.stylesheetsWithoutSri ?? 0);
       const notes = [];
-      if (missingSri) notes.push(`${missingSri} ohne SRI`);
+      if (missingSri) notes.push(`${missingSri} without SRI`);
       if (item.framesWithoutSandbox) {
-        notes.push(`${item.framesWithoutSandbox} Frame(s) ohne sandbox`);
+        notes.push(`${item.framesWithoutSandbox} frame(s) without sandbox`);
       }
       detail.textContent =
-        `${item.scripts} Skript(e) · ${item.stylesheets} Stylesheet(s) · ${item.frames} Frame(s)` +
+        `${item.scripts} script(s) · ${item.stylesheets} stylesheet(s) · ${item.frames} frame(s)` +
         (notes.length ? ` · ${notes.join(" · ")}` : "");
       box.append(title, detail);
       disclosure.append(box);
@@ -164,11 +164,11 @@ window.CapybaraUI = {
     const disclosure = document.createElement("details");
     disclosure.className = "section-disclosure coverage";
     const summary = document.createElement("summary");
-    summary.textContent = `Prüfabdeckung & Grenzen · ${checks.length} Prüfbereiche`;
+    summary.textContent = `Scan coverage and limitations · ${checks.length} check(s)`;
     const intro = document.createElement("p");
     intro.className = "coverage-intro";
     intro.textContent =
-      "Zeigt, welche passiven Quellen und Abfragen tatsächlich ausgewertet wurden. Auch vollständige Abdeckung bestätigt keine Sicherheit; ein Quellenfehler macht das Ergebnis unvollständig.";
+      "Shows which passive sources and queries were actually analyzed. Complete coverage does not confirm security; a source failure makes the result incomplete.";
     disclosure.append(summary, intro);
 
     for (const check of checks) {
@@ -193,12 +193,12 @@ window.CapybaraUI = {
   renderServer(element, headers, inspection) {
     element.replaceChildren();
     const heading = document.createElement("h2");
-    heading.textContent = "Ergebnisübersicht";
+    heading.textContent = "Detected services";
     element.append(heading);
 
     if (!inspection.products.length && !inspection.infrastructure.length) {
       const empty = document.createElement("p");
-      empty.textContent = "Keine bekannten Dienste in den erfassten Antwort-Headern erkannt.";
+      empty.textContent = "No known services were detected in the captured response headers.";
       element.append(empty);
     }
 
@@ -214,83 +214,83 @@ window.CapybaraUI = {
       state.className = "service-state";
       if (!product.version) {
         if (result?.error) {
-          state.textContent = "NVD nicht erreichbar";
+          state.textContent = "NVD unavailable";
           state.classList.add("service-state-error");
         } else if (result?.totalResults > 0) {
-          state.textContent = `NVD: ${result.totalResults} CVE(s) · Version unbekannt`;
+          state.textContent = `NVD: ${result.totalResults} CVE(s) · version unknown`;
           if (result.highSeverityCount > 0) state.classList.add("service-state-warning");
         } else if (result) {
-          state.textContent = "Keine exakte NVD-CPE-Zuordnung";
+          state.textContent = "No exact NVD CPE match";
         } else {
-          state.textContent = "Version unbekannt";
+          state.textContent = "Version unknown";
         }
       } else if (!product.cpe) {
-        state.textContent = "Kein NVD-Abgleich";
+        state.textContent = "No NVD lookup";
       } else if (result?.error) {
-        state.textContent = "NVD nicht erreichbar";
+        state.textContent = "NVD unavailable";
         state.classList.add("service-state-error");
       } else if (!result) {
-        state.textContent = "Abgleich ausstehend";
+        state.textContent = "NVD lookup pending";
       } else {
         state.textContent = result.totalResults === 0
-          ? "Keine exakte NVD-CPE-Zuordnung"
-          : `NVD: ${result.totalResults} CVE(s) · ${result.highSeverityCount} > 8,0`;
+          ? "No exact NVD CPE match"
+          : `NVD: ${result.totalResults} CVE(s) · ${result.highSeverityCount} > 8.0`;
         if (result.highSeverityCount > 0) state.classList.add("service-state-warning");
       }
       topLine.append(title, state);
 
       const detail = document.createElement("p");
       detail.textContent = product.version
-        ? `${product.category} · Versionshinweis ${product.version} (nicht verifiziert) · erkannt in ${product.source}`
+        ? `${product.category} · version hint ${product.version} (unverified) · detected in ${product.source}`
         : product.versions?.length > 1
-          ? `${product.category} · widersprüchliche Versionsangaben (${product.versions.join(", ")}); kein CVE-Abgleich`
-          : `${product.category} · Dienst erkannt, aber keine eindeutige Versionsnummer im Header.`;
+          ? `${product.category} · conflicting version hints (${product.versions.join(", ")}); no CVE lookup`
+          : `${product.category} · service detected, but no unambiguous version number was found in the header.`;
       box.append(topLine, detail);
 
       if (product.raw && /\b(?:debian|ubuntu|alpine|red hat|rhel|centos)\b/i.test(product.raw)) {
         box.append(this.createNote(
-          "Hinweis zum Distributionspaket",
-          "Sicherheitskorrekturen können zurückportiert sein. Upstream-Version und NVD-Treffer allein belegen daher keine Verwundbarkeit."
+          "Distribution package note",
+          "Security fixes may be backported. An upstream version and an NVD match alone do not prove a vulnerability."
         ));
       }
 
       if (product.version || result?.error || result?.totalResults > 0) {
         let explanation;
         if (result?.error) {
-          explanation = `NVD-Abfrage fehlgeschlagen: ${result.error}`;
+          explanation = `NVD query failed: ${result.error}`;
         } else if (!product.version && result?.totalResults > 0) {
           explanation =
-            `Version unbekannt: der NVD-Abgleich ohne Versionsfilter liefert alle CVE-Kandidaten von ${result.totalResults} für dieses Produkt (max. die ersten 100 ausgewertet). Die meisten davon betreffen vermutlich andere Versionen; jeder Treffer ist nur ein Hinweis.`;
+            `No version was detected. The NVD query without a version filter found ${result.totalResults} CVE candidate(s) for this product; ${result.findingsCount} were analyzed${result.truncated ? " before the configured limit" : ""}. Many may affect other versions. Treat each result as a lead only.`;
         } else if (!product.cpe) {
-          explanation = "Version erkannt, aber kein Produktprofil für den NVD-Abgleich hinterlegt.";
+          explanation = "A version was detected, but no product profile is available for NVD lookup.";
         } else if (!result) {
-          explanation = "Für diese Produktversion liegt noch kein NVD-Abgleich vor.";
+          explanation = "No NVD lookup is available for this product version yet.";
         } else if (result.totalResults === 0) {
           explanation =
-            "Die NVD hat dieser exakten Produkt-/Versionsangabe keine CVEs zugeordnet. Das bestätigt nicht, dass die Software aktuell oder sicher ist; ein Advisory-Kandidat kann unabhängig davon in der CVE-Liste erscheinen.";
+            "NVD did not associate CVEs with this exact product and version. This does not confirm that the software is current or secure; an advisory candidate may still appear in the CVE list.";
         } else if (result.truncated) {
           explanation =
-            `${result.totalResults} CVEs insgesamt; ${result.findingsCount} wurden ausgewertet. ${result.highSeverityCount} davon haben CVSS über 8,0.`;
+            `${result.totalResults} CVEs in total; ${result.findingsCount} analyzed. ${result.highSeverityCount} have a CVSS score above 8.0.`;
         } else {
           explanation =
-            `${result.totalResults} CVEs sind dieser Produkt-/Versionsangabe in der NVD zugeordnet; ${result.highSeverityCount} davon haben CVSS über 8,0. Prüfe bei jedem Treffer die betroffene Version und Herstellerhinweise.`;
+            `${result.totalResults} CVEs are associated with this product and version in NVD; ${result.highSeverityCount} have a CVSS score above 8.0. Check the affected version and vendor guidance for each result.`;
         }
-        box.append(this.createNote("Einordnung", explanation));
+        box.append(this.createNote("Assessment", explanation));
       }
       element.append(box);
     }
 
     if (inspection.infrastructure.length) {
       element.append(this.createNote(
-        `Proxy/CDN-Hinweis · ${inspection.infrastructure.length}`,
-        `${inspection.infrastructure.join(", ")}. Der sichtbare Server kann ein Proxy/CDN statt des Ursprungsservers sein.`
+        `Proxy/CDN hint · ${inspection.infrastructure.length}`,
+        `${inspection.infrastructure.join(", ")}. The visible server may be a proxy or CDN rather than the origin server.`
       ));
     }
 
     if (Object.keys(headers).length) {
       const disclosure = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = "Erfasste Response-Header anzeigen";
+      summary.textContent = "Show captured response headers";
       const list = document.createElement("ul");
       for (const [name, values] of Object.entries(headers)) {
         const item = document.createElement("li");
@@ -307,13 +307,13 @@ window.CapybaraUI = {
     const disclosure = document.createElement("details");
     disclosure.className = "section-disclosure";
     const heading = document.createElement("summary");
-    heading.textContent = `Sicherheits-Checkliste · ${findings.length} Hinweis(e)`;
+    heading.textContent = `Security checks · ${findings.length} finding(s)`;
     disclosure.append(heading);
 
     if (!findings.length) {
       const item = document.createElement("p");
       item.textContent =
-        "Bei diesen Prüfungen wurden keine Auffälligkeiten erkannt. Das ist kein vollständiges Sicherheitsaudit.";
+        "No issues were detected by these checks. This is not a complete security audit.";
       disclosure.append(item);
       element.append(disclosure);
       return;
@@ -323,7 +323,7 @@ window.CapybaraUI = {
       const item = document.createElement("details");
       item.className = `posture-item posture-${finding.level}`;
       const title = document.createElement("strong");
-      title.textContent = `${finding.level === "warning" ? "Prüfen" : "Hinweis"}: ${finding.title}`;
+      title.textContent = `${finding.level === "warning" ? "Review" : "Finding"}: ${finding.title}`;
       const summary = document.createElement("summary");
       summary.append(title);
       const detail = document.createElement("p");
@@ -341,14 +341,14 @@ window.CapybaraUI = {
     const allFindings = Array.isArray(meta.allFindings) ? meta.allFindings : findings;
     element.replaceChildren();
     const heading = document.createElement("h2");
-    heading.textContent = `CVE- und Advisory-Kandidaten · ${allFindings.length}`;
+    heading.textContent = `CVE and advisory candidates · ${allFindings.length}`;
     element.append(heading);
 
     if (meta.filterActive) {
       const filterNote = document.createElement("p");
       filterNote.className = "filter-note";
       filterNote.textContent =
-        `${findings.length} von ${allFindings.length} Kandidat(en) entsprechen dem aktuellen Filter. Der Berichtsexport enthält weiterhin alle Befunde.`;
+        `${findings.length} of ${allFindings.length} candidate(s) match the current filter. The report export still includes all findings.`;
       element.append(filterNote);
     }
 
@@ -356,26 +356,26 @@ window.CapybaraUI = {
       const priority = document.createElement("div");
       priority.className = "finding-priority";
       const rootHints = allFindings.filter((finding) =>
-        finding.impactHints?.includes("Root-/Admin-Zugriff im Advisory erwähnt")
+        finding.impactHints?.includes("Root or admin access mentioned in advisory")
       ).length;
       const remoteUnauthenticated = allFindings.filter((finding) =>
-        finding.attackHints?.includes("Netzwerk-Vektor") &&
-        (finding.attackHints.includes("Keine Privilegien erforderlich") ||
-          finding.attackHints.includes("Keine Anmeldung erforderlich")) &&
-        finding.attackHints.includes("Keine Nutzerinteraktion erforderlich")
+        finding.attackHints?.includes("Network vector") &&
+        (finding.attackHints.includes("No privileges required") ||
+          finding.attackHints.includes("No authentication required")) &&
+        finding.attackHints.includes("No user interaction required")
       ).length;
       const highSeverity = allFindings.filter((finding) =>
         finding.score !== null && finding.score > 8
       ).length;
       const summary = document.createElement("strong");
-      summary.textContent = "Triage-Hinweise";
+      summary.textContent = "Triage indicators";
       const stats = document.createElement("p");
       stats.textContent =
-        `Root/Admin im Advisory-Text: ${rootHints} · ` +
-        `Netzwerk, ohne Zugangsdaten/Interaktion: ${remoteUnauthenticated} · ` +
-        `CVSS > 8,0: ${highSeverity}`;
+        `Root/admin mentioned in advisory: ${rootHints} · ` +
+        `Network, no credentials or interaction required: ${remoteUnauthenticated} · ` +
+        `CVSS > 8.0: ${highSeverity}`;
       const caveat = document.createElement("small");
-      caveat.textContent = "Text- und CVSS-Hinweise zur Priorisierung, kein Nachweis der Ausnutzbarkeit.";
+      caveat.textContent = "Text and CVSS indicators for prioritization, not proof of exploitability.";
       priority.append(summary, stats, caveat);
       element.append(priority);
     }
@@ -385,33 +385,33 @@ window.CapybaraUI = {
       const note = document.createElement("details");
       note.className = "inline-note";
       const summary = document.createElement("summary");
-      summary.textContent = allFindings.length ? "Filter anpassen" : "Warum kein Treffer?";
+      summary.textContent = allFindings.length ? "Adjust filters" : "Why are there no results?";
       const explanation = document.createElement("p");
       if (allFindings.length) {
-        empty.textContent = "Kein Treffer für den aktuellen Filter";
+        empty.textContent = "No results match the current filter";
         explanation.textContent =
-          "Passe Suche, Priorität oder KEV-Filter an, um wieder Kandidaten anzuzeigen. Die zugrunde liegenden Befunde und der Berichtsexport bleiben unverändert.";
+          "Adjust the search, priority, or KEV filter to show candidates. The underlying findings and report export are unchanged.";
       } else if (queryCount === 0) {
-        empty.textContent = "Keine CVE-Abfrage möglich";
+        empty.textContent = "No CVE query was possible";
         explanation.textContent =
-          "Es wurde keine exakt unterstützte Produktversion erkannt. Die Dienstübersicht zeigt, welche Erkennung fehlt.";
+          "No exactly supported product version was detected. The service overview shows which detection is missing.";
       } else if (failedCount === queryCount && failedCount > 0) {
-        empty.textContent = "Alle CVE-Abfragen fehlgeschlagen";
+        empty.textContent = "All CVE queries failed";
         explanation.textContent =
-          "Es liegt kein verlässliches CVE-Ergebnis vor. Öffne die Quellenhinweise für Fehlerdetails.";
+          "No reliable CVE results are available. Open the source notes for error details.";
       } else if (failedCount > 0) {
-        empty.textContent = "Mindestens eine Abfrage fehlgeschlagen";
+        empty.textContent = "At least one query failed";
         explanation.textContent =
-          "Das Ergebnis ist unvollständig. Öffne die Einordnung beim betroffenen Dienst für den Fehler.";
+          "The result is incomplete. Open the details for the affected service to review the error.";
       } else {
-        empty.textContent = "Keine CVE-Kandidaten gefunden";
+        empty.textContent = "No CVE candidates found";
         explanation.textContent =
-          "NVD, OSV und der Advisory-Katalog haben für die erkannten Produkte keine Kandidaten zurückgegeben. Das bedeutet nicht, dass die Komponenten sicher oder aktuell sind.";
+          "NVD, OSV, and the advisory catalog returned no candidates for the detected products. This does not mean the components are secure or up to date.";
       }
       note.append(summary, explanation);
       element.append(empty, note);
       if (sourceErrors.length) {
-        element.append(this.createNote("Fehler bei CVE-Quellen", sourceErrors.join(" · ")));
+        element.append(this.createNote("CVE source errors", sourceErrors.join(" · ")));
       }
       return;
     }
@@ -440,8 +440,8 @@ window.CapybaraUI = {
       }`;
       score.textContent = finding.score === null
         ? finding.severity
-          ? `CVSS nicht verfügbar · ${finding.severity}`
-          : "Kein CVSS"
+          ? `CVSS unavailable · ${finding.severity}`
+          : "No CVSS score"
         : `${this.severityLabel(finding.score)} · ${finding.score.toFixed(1)} · ${finding.version}`;
       summary.append(link, score);
 
@@ -451,15 +451,15 @@ window.CapybaraUI = {
         : finding.description;
       const provenance = document.createElement("small");
       const published = finding.published
-        ? ` · veröffentlicht ${new Date(finding.published).toLocaleDateString("de-DE")}`
+        ? ` · published ${new Date(finding.published).toLocaleDateString("en-US")}`
         : "";
       provenance.textContent =
-        `${finding.product} ${finding.productVersion ?? "Version unbekannt"} · ${finding.status} · ${finding.source}${published}`;
+        `${finding.product} ${finding.productVersion ?? "Version unknown"} · ${finding.status} · ${finding.source}${published}`;
       article.append(summary, description, provenance);
 
       const priority = document.createElement("span");
-      priority.className = `risk-label risk-${finding.risk?.level ?? "unbestimmt"}`;
-      priority.textContent = `Priorität: ${finding.risk?.level ?? "unbestimmt"}`;
+      priority.className = `risk-label risk-${finding.risk?.level ?? "unknown"}`;
+      priority.textContent = `Priority: ${finding.risk?.level ?? "unknown"}`;
       article.append(priority);
       const exploitReferenceNote = this.createExploitReferenceNote(
         finding.technicalEvidence?.nvdExploitReferences
@@ -469,7 +469,7 @@ window.CapybaraUI = {
         const confidence = document.createElement("small");
         confidence.className = "match-confidence";
         confidence.textContent =
-          `Zuordnungsqualität: ${finding.matchConfidence.label} (${finding.matchConfidence.score}/100)`;
+          `Match confidence: ${finding.matchConfidence.label} (${finding.matchConfidence.score}/100)`;
         article.append(confidence);
       }
       if (finding.risk?.decision) {
@@ -509,16 +509,16 @@ window.CapybaraUI = {
       if (finding.epss) {
         const epss = document.createElement("p");
         epss.textContent =
-          `FIRST EPSS: ${(finding.epss.score * 100).toFixed(2)} % Ausnutzungswahrscheinlichkeit` +
-          `${finding.epss.percentile === null ? "" : ` · Perzentil ${(finding.epss.percentile * 100).toFixed(1)} %`}` +
-          `${finding.epss.date ? ` · Stand ${finding.epss.date}` : ""}`;
+          `FIRST EPSS: ${(finding.epss.score * 100).toFixed(2)}% exploitation probability` +
+          `${finding.epss.percentile === null ? "" : ` · percentile ${(finding.epss.percentile * 100).toFixed(1)}%`}` +
+          `${finding.epss.date ? ` · as of ${finding.epss.date}` : ""}`;
         article.append(epss);
       }
       if (finding.kev) {
         const kev = document.createElement("p");
         kev.textContent = finding.kev.known
-          ? `CISA KEV: bekannt ausgenutzt${finding.kev.dateAdded ? ` · aufgenommen ${finding.kev.dateAdded}` : ""}${finding.kev.knownRansomwareCampaignUse ? ` · Ransomware-Kampagnen: ${finding.kev.knownRansomwareCampaignUse}` : ""}`
-          : "CISA KEV: kein Eintrag im abgerufenen Katalog";
+          ? `CISA KEV: known exploited${finding.kev.dateAdded ? ` · added ${finding.kev.dateAdded}` : ""}${finding.kev.knownRansomwareCampaignUse ? ` · ransomware campaign use: ${finding.kev.knownRansomwareCampaignUse}` : ""}`
+          : "CISA KEV: not listed in the retrieved catalog";
         article.append(kev);
       }
       if (finding.risk?.reasons?.length) {
@@ -534,27 +534,27 @@ window.CapybaraUI = {
       const recommendation = document.createElement("p");
       recommendation.className = "recommendation";
       recommendation.textContent = finding.remediation
-        ? `${finding.remediation.action} ${finding.remediation.verificationRequired ? "Versions-/Installationsnachweis erforderlich." : "Behebung nach Deployment verifizieren."}${finding.remediation.dueDate ? ` Zieltermin: ${new Date(finding.remediation.dueDate).toLocaleDateString("de-DE")}.` : ""}`
+        ? `${finding.remediation.action} ${finding.remediation.verificationRequired ? "Version or installation verification required." : "Verify the fix after deployment."}${finding.remediation.dueDate ? ` Target date: ${new Date(finding.remediation.dueDate).toLocaleDateString("en-US")}.` : ""}`
         : finding.recommendation ??
           (finding.kev?.known
-            ? "Herstellerhinweise und verfügbare Sicherheitsupdates priorisiert prüfen; Deployment-Version und mögliche Backports verifizieren."
-            : "Hersteller-Advisory, betroffene/fixe Versionen und Deployment-Patchstand prüfen, bevor eine Maßnahme festgelegt wird.");
+            ? "Prioritize vendor guidance and available security updates; verify the deployed version and possible backports."
+            : "Review the vendor advisory, affected and fixed versions, and deployed patch level before choosing a remediation.");
       article.append(recommendation);
       if (finding.technicalEvidence) article.append(this.createEvidenceDisclosure(finding));
       if (finding.relatedIds?.length) {
         const aliases = document.createElement("small");
-        aliases.textContent = `Weitere Advisory-IDs: ${finding.relatedIds.join(", ")}`;
+        aliases.textContent = `Additional advisory IDs: ${finding.relatedIds.join(", ")}`;
         article.append(aliases);
       }
       element.append(article);
     }
 
     element.append(this.createNote(
-      "Zur Einordnung der CVE-Treffer",
-      "NVD-, OSV- und Advisory-Treffer sind Kandidaten, kein Nachweis einer verwundbaren Installation. Versionshinweise aus Asset-URLs sind unsicher. Prüfe Paketversionen, Hersteller-Advisories, Distribution-Patches und Konfiguration."
+      "Interpreting CVE findings",
+      "NVD, OSV, and advisory matches are candidates, not proof of a vulnerable installation. Version hints from asset URLs are uncertain. Check package versions, vendor advisories, distribution patches, and configuration."
     ));
     if (sourceErrors.length) {
-      element.append(this.createNote("Fehler bei CVE-Quellen", sourceErrors.join(" · ")));
+      element.append(this.createNote("CVE source errors", sourceErrors.join(" · ")));
     }
   },
 
@@ -563,32 +563,32 @@ window.CapybaraUI = {
     const disclosure = document.createElement("details");
     disclosure.className = "section-disclosure";
     const summary = document.createElement("summary");
-    summary.textContent = "Lokale Scan-Historie";
+    summary.textContent = "Local scan history";
     disclosure.append(summary);
     const text = document.createElement("p");
     if (!change) {
-      text.textContent = "Noch kein Verlauf für diese Website. Es werden nur lokale Kurz-Snapshots gespeichert.";
+      text.textContent = "No history is available for this website yet. Only short snapshots are stored locally.";
     } else if (change.baseline) {
-      text.textContent = `Lokaler Verlauf vorhanden · letzter Scan ${new Date(change.scannedAt).toLocaleString("de-DE")}.`;
+      text.textContent = `Local history available · last scan ${new Date(change.scannedAt).toLocaleString("en-US")}.`;
     } else {
       text.textContent =
-        `${change.newFindings.length} neue · ${change.resolvedFindings.length} nicht mehr erkannte CVE(s), ` +
-        `${change.versionChanges.length} Versionsänderung(en), ${change.headerChanges.length} Header-Änderung(en), ` +
-        `${change.tlsChanges?.length ?? 0} TLS-Änderung(en).`;
+        `${change.newFindings.length} new · ${change.resolvedFindings.length} resolved CVE(s), ` +
+        `${change.versionChanges.length} version change(s), ${change.headerChanges.length} header change(s), ` +
+        `${change.tlsChanges?.length ?? 0} TLS change(s).`;
     }
     disclosure.append(text);
     if (change && !change.baseline) {
       const lists = [
-        ["Neue CVE-Kandidaten", change.newFindings],
-        ["Nicht mehr erkannte Kandidaten", change.resolvedFindings],
-        ["Versionsänderungen", change.versionChanges.map((item) =>
-          `${item.component}: ${item.from ?? "unbekannt"} → ${item.to ?? "unbekannt"}`
+        ["New CVE candidates", change.newFindings],
+        ["Resolved candidates", change.resolvedFindings],
+        ["Version changes", change.versionChanges.map((item) =>
+          `${item.component}: ${item.from ?? "unknown"} → ${item.to ?? "unknown"}`
         )],
-        ["Geänderte Security-Header", change.headerChanges]
+        ["Changed security headers", change.headerChanges]
       ];
       if (change.tlsChanges?.length) {
-        lists.push(["Geänderte TLS-Merkmale", change.tlsChanges.map((item) =>
-          `${item.field}: ${item.from ?? "unbekannt"} → ${item.to ?? "unbekannt"}`
+        lists.push(["Changed TLS properties", change.tlsChanges.map((item) =>
+          `${item.field}: ${item.from ?? "unknown"} → ${item.to ?? "unknown"}`
         )]);
       }
       for (const [title, values] of lists) {
@@ -601,7 +601,7 @@ window.CapybaraUI = {
       }
       if (change.previousScanAt) {
         const timestamp = document.createElement("small");
-        timestamp.textContent = `Vergleich mit ${new Date(change.previousScanAt).toLocaleString("de-DE")}`;
+        timestamp.textContent = `Compared with ${new Date(change.previousScanAt).toLocaleString("en-US")}`;
         disclosure.append(timestamp);
       }
     }
@@ -612,20 +612,20 @@ window.CapybaraUI = {
     const disclosure = document.createElement("details");
     disclosure.className = "evidence-disclosure";
     const summary = document.createElement("summary");
-    summary.textContent = "Evidenz & technische Details";
+    summary.textContent = "Evidence and technical details";
     const facts = document.createElement("dl");
     const entries = [
-      ["Quelle", finding.source],
-      ["Erkennung", finding.detectionMethod],
-      ["Beobachtet", finding.observedAt],
-      ["Vertrauen", finding.confidence],
-      ["Weitere Quellen", finding.relatedSources?.filter((source) => source !== finding.source).join(", ") || "—"]
+      ["Source", finding.source],
+      ["Detection", finding.detectionMethod],
+      ["Observed", finding.observedAt],
+      ["Confidence", finding.confidence],
+      ["Other sources", finding.relatedSources?.filter((source) => source !== finding.source).join(", ") || "None"]
     ];
     for (const [label, value] of entries) {
       const term = document.createElement("dt");
       term.textContent = label;
       const description = document.createElement("dd");
-      description.textContent = value ?? "Unbekannt";
+      description.textContent = value ?? "Unknown";
       facts.append(term, description);
     }
     const raw = document.createElement("pre");
@@ -644,7 +644,7 @@ window.CapybaraUI = {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         link.textContent = url.hostname;
-        link.setAttribute("aria-label", `Exploit-Referenz bei ${url.hostname} öffnen`);
+        link.setAttribute("aria-label", `Open exploit reference at ${url.hostname}`);
         return [link];
       } catch {
         return [];
@@ -654,7 +654,7 @@ window.CapybaraUI = {
 
     const note = document.createElement("p");
     note.className = "finding-exploit-references";
-    note.append("NVD-Exploit-Referenz(en), nicht unabhängig verifiziert: ");
+    note.append("NVD exploit reference(s), not independently verified: ");
     links.forEach((link, index) => {
       if (index) note.append(", ");
       note.append(link);
@@ -674,9 +674,9 @@ window.CapybaraUI = {
   },
 
   severityLabel(score) {
-    if (score >= 9) return "Kritisch";
-    if (score >= 7) return "Hoch";
-    if (score >= 4) return "Mittel";
-    return "Niedrig";
+    if (score >= 9) return "Critical";
+    if (score >= 7) return "High";
+    if (score >= 4) return "Medium";
+    return "Low";
   }
 };

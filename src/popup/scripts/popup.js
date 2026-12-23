@@ -30,7 +30,7 @@ let scanInProgress = false;
 
 function updateAuthorizationTarget() {
   authorizationOriginElement.textContent =
-    activePage?.url.origin ?? "keine HTTP-/HTTPS-Website";
+    activePage?.url.origin ?? "No HTTP or HTTPS website";
 }
 
 authorizationCheckbox.addEventListener("change", () => {
@@ -46,11 +46,11 @@ authorizationCheckbox.addEventListener("change", () => {
 async function getActiveWebTab() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url) {
-    throw new Error("Der aktive Tab konnte nicht gefunden werden.");
+    throw new Error("The active tab could not be found.");
   }
   const url = new URL(tab.url);
   if (!["http:", "https:"].includes(url.protocol)) {
-    throw new Error("Nur normale HTTP- und HTTPS-Websites können geprüft werden.");
+    throw new Error("Only regular HTTP and HTTPS websites can be scanned.");
   }
   return { tab, url };
 }
@@ -165,7 +165,7 @@ function renderFindingsSection() {
     { allFindings: findingsState.findings, filterActive }
   );
   findingFilterStatus.textContent = filterActive
-    ? `${visible.length} von ${findingsState.findings.length} Kandidat(en) sichtbar.`
+    ? `${visible.length} of ${findingsState.findings.length} candidate(s) shown.`
     : "";
 }
 
@@ -196,7 +196,7 @@ async function scanWebsite() {
     CapybaraScanAuthorization.revoke();
     scanButton.disabled = true;
     statusElement.textContent =
-      "Bestätige vor jedem Scan erneut, dass du diese Website prüfen darfst.";
+      "Confirm again that you are authorized to assess this website before each scan.";
     return;
   }
 
@@ -206,7 +206,7 @@ async function scanWebsite() {
   activeChecksElement.disabled = true;
   scanButton.disabled = true;
   try {
-    statusElement.textContent = "Antwort-Header werden gelesen …";
+    statusElement.textContent = "Reading response headers…";
     setReport(null);
     findingsState = null;
     findingsControls.hidden = true;
@@ -221,7 +221,7 @@ async function scanWebsite() {
     coverageElement.replaceChildren();
 
     if (!activePage) {
-      throw new Error("Kein prüfbarer Website-Tab gefunden. Öffne das Popup erneut.");
+      throw new Error("No scannable website tab was found. Reopen the popup.");
     }
 
     const { tab, url } = activePage;
@@ -238,10 +238,10 @@ async function scanWebsite() {
     }
     await browser.permissions.request(permissionRequest);
     if (!(await browser.permissions.contains({ permissions: ["scripting"] }))) {
-      throw new Error("Firefox benötigt die Berechtigung „Scripting“ für die passive Seitenanalyse.");
+      throw new Error("Firefox requires the Scripting permission for passive page analysis.");
     }
     if (!(await browser.permissions.contains({ origins: hostOrigins }))) {
-      throw new Error("Firefox benötigt die Website-Berechtigung, um Antwort-Header zu lesen.");
+      throw new Error("Firefox requires website access to read response headers.");
     }
     const captureTls = url.protocol === "https:" &&
       await browser.permissions.contains({ permissions: ["webRequestBlocking"] });
@@ -249,8 +249,8 @@ async function scanWebsite() {
     const pageInspection = await CapybaraDetection.inspectActivePage(tab.id);
 
     statusElement.textContent = captureTls
-      ? "Seite wird einmal neu geladen; Response-Header und TLS-Verbindungsdaten werden passiv erfasst …"
-      : "Seite wird einmal neu geladen, um den Server-Header passiv zu lesen …";
+      ? "Reloading the page once to passively capture response headers and TLS connection data…"
+      : "Reloading the page once to passively read the server header…";
     const response = await browser.runtime.sendMessage({
       type: "scan-server-header",
       tabId: tab.id,
@@ -266,7 +266,7 @@ async function scanWebsite() {
     })), {
       observedAt: tlsReport.observedAt,
       source: tlsReport.source,
-      detectionMethod: "Auswertung der ausgehandelten TLS-Verbindung und des Leaf-Zertifikats im Hauptseiten-Request",
+      detectionMethod: "Analysis of the negotiated TLS connection and leaf certificate from the main page request",
       confidence: "high"
     });
     CapybaraUI.renderTls(tlsElement, tlsReport, tlsReport.observedAt);
@@ -288,7 +288,7 @@ async function scanWebsite() {
 
     for (const [index, product] of queryable.entries()) {
       statusElement.textContent =
-        `NVD-Abfrage ${index + 1} von ${queryable.length}: ${product.name} ${product.version} …`;
+        `NVD query ${index + 1} of ${queryable.length}: ${product.name} ${product.version}…`;
       try {
         const result = await CapybaraNvd.fetchProductCves(product.cpe);
         inspection.results.set(product.name, {
@@ -320,13 +320,13 @@ async function scanWebsite() {
       }
     }
 
-    // Produkte ohne erkennbare Version: ein Wildcard-NVD-Abgleich als unbestätigte Kandidaten.
+    // Products without a detected version are queried as unverified wildcard candidates.
     const wildcardProducts = inspection.products.filter((product) =>
       !product.version && product.wildcardCpe
     );
     for (const [index, product] of wildcardProducts.entries()) {
       statusElement.textContent =
-        `NVD-Abgleich ohne Version ${index + 1} von ${wildcardProducts.length}: ${product.name} …`;
+        `NVD lookup without a version ${index + 1} of ${wildcardProducts.length}: ${product.name}…`;
       try {
         const result = await CapybaraNvd.fetchProductCves(product.wildcardCpe, { maxPages: 1 });
         inspection.results.set(product.name, {
@@ -339,7 +339,7 @@ async function scanWebsite() {
         findings.push(...result.findings.map((finding) => ({
           ...finding,
           product: product.name,
-          productVersion: "unbekannt",
+          productVersion: "unknown",
           cpe: product.wildcardCpe,
           confidence: "low",
           technicalEvidence: {
@@ -362,7 +362,7 @@ async function scanWebsite() {
     let osvFailed = 0;
     for (const [index, component] of osvComponents.entries()) {
       statusElement.textContent =
-        `OSV-Abfrage ${index + 1} von ${osvComponents.length}: ${component.name} ${component.version} …`;
+        `OSV query ${index + 1} of ${osvComponents.length}: ${component.name} ${component.version}…`;
       try {
         findings.push(...await CapybaraOsv.lookupPackage(component));
       } catch (error) {
@@ -371,7 +371,7 @@ async function scanWebsite() {
       }
     }
 
-    statusElement.textContent = "CISA KEV und FIRST EPSS werden abgeglichen …";
+    statusElement.textContent = "Checking CISA KEV and FIRST EPSS…";
     const intel = await CapybaraThreatIntel.enrichFindings(findings);
     findings.splice(0, findings.length, ...intel.findings);
     sourceErrors.push(...intel.errors);
@@ -409,8 +409,8 @@ async function scanWebsite() {
     };
     if (activeChecksElement.checked) {
       statusElement.textContent =
-        `Aktive Prüfung: begrenzter anonymer Same-Origin-Crawl und feste Prüfpunkte ` +
-        `(max. ${activeVerification.maxRequests} Anfragen) …`;
+        `Active checks: bounded anonymous same-origin crawl and fixed endpoints ` +
+        `(up to ${activeVerification.maxRequests} requests)…`;
       activeVerification = await CapybaraActiveVerification.run(
         url.origin,
         pageInspection.sourceMapHints ?? [],
@@ -435,8 +435,8 @@ async function scanWebsite() {
       ...activeVerification.findings
     ].map((finding) => CapybaraEvidence.attach({
       ...finding,
-      source: finding.source ?? "Passive HTTP-Header-/DOM-Prüfung",
-      detectionMethod: finding.detectionMethod ?? "Header-/DOM-Auswertung ohne zusätzliche Website-Anfragen",
+      source: finding.source ?? "Passive HTTP header/DOM scan",
+      detectionMethod: finding.detectionMethod ?? "Header and DOM analysis without additional website requests",
       confidence: finding.confidence ?? "medium",
       technicalEvidence: finding.technicalEvidence ?? {
         check: finding.title,
@@ -475,13 +475,13 @@ async function scanWebsite() {
       await renderHistory(url.origin, history);
     } catch (error) {
       historyState = { state: "failed", detail: error.message };
-      sourceErrors.push(`Lokale Historie: ${error.message}`);
+      sourceErrors.push(`Local history: ${error.message}`);
       renderFindingsSection();
     }
 
     const advisoryMatches = allFindings.filter((finding) =>
-      finding.source === "Kuratiertes Advisory" ||
-      finding.relatedSources?.includes("Kuratiertes Advisory")
+      finding.source === "Curated advisory" ||
+      finding.relatedSources?.includes("Curated advisory")
     ).length;
     const coverage = CapybaraCoverage.build({
       mode: "website",
@@ -511,7 +511,7 @@ async function scanWebsite() {
     CapybaraUI.renderCoverage(coverageElement, coverage);
 
     const highCount = allFindings.filter((finding) =>
-      ["kritisch", "hoch"].includes(finding.risk.level)
+      ["critical", "high"].includes(finding.risk.level)
     ).length;
     const report = {
       format: "capybara-vuln-check-report",
@@ -534,13 +534,13 @@ async function scanWebsite() {
     };
     setReport(report);
     statusElement.textContent =
-      `${inspection.products.length + components.length} Komponente(n), ${allFindings.length} CVE-Kandidat(en), ` +
-      `${highCount} mit hoher/kritischer Priorität` +
-      `${failed ? `; ${failed} NVD-Abfrage(n) fehlgeschlagen` : ""}` +
-      `${sourceErrors.length ? `; ${sourceErrors.length} Quellen-/Speicherhinweis(e)` : ""}.`;
+      `${inspection.products.length + components.length} component(s), ${allFindings.length} CVE candidate(s), ` +
+      `${highCount} high or critical priority finding(s)` +
+      `${failed ? `; ${failed} NVD quer${failed === 1 ? "y" : "ies"} failed` : ""}` +
+      `${sourceErrors.length ? `; ${sourceErrors.length} source or storage notice(s)` : ""}.`;
   } catch (error) {
     statusElement.textContent =
-      error.message || "Die Server-Version konnte nicht geprüft werden.";
+      error.message || "The server version could not be checked.";
   } finally {
     CapybaraScanAuthorization.revoke();
     authorizationCheckbox.checked = false;
@@ -559,15 +559,15 @@ sbomFileInput.addEventListener("change", () => {
   sbomStatus.textContent = !file
     ? ""
     : validSize
-      ? `${file.name} ausgewählt · lokal verarbeitet`
-      : "SBOM überschreitet die Grenze von 5 MiB.";
+      ? `${file.name} selected · processed locally`
+      : "The SBOM exceeds the 5 MiB limit.";
 });
 
 analyzeSbomButton.addEventListener("click", async () => {
   const file = sbomFileInput.files?.[0];
   if (!file) return;
   analyzeSbomButton.disabled = true;
-  sbomStatus.textContent = "SBOM wird lokal eingelesen …";
+  sbomStatus.textContent = "Reading SBOM locally…";
   findingsState = null;
   findingsControls.hidden = true;
   resetFindingFilter();
@@ -591,7 +591,7 @@ analyzeSbomButton.addEventListener("click", async () => {
     const observedAt = new Date().toISOString();
     const normalized = CapybaraEvidence.attachAll(uniqueFindings(intel.findings), {
       observedAt,
-      detectionMethod: "Abgleich deklarierter SBOM-Paketkoordinaten mit OSV",
+      detectionMethod: "Matching declared SBOM package coordinates with OSV",
       confidence: "medium"
     }).map((finding) => ({
       ...finding,
@@ -631,10 +631,10 @@ analyzeSbomButton.addEventListener("click", async () => {
       sourceErrors: errors
     });
     sbomStatus.textContent =
-      `${parsed.format}: ${parsed.components.length} Komponente(n), ${prioritized.length} Advisory-Kandidat(en). ` +
-      "Versionsangaben sind SBOM-Deklarationen und nicht gegen ein Deployment verifiziert.";
+      `${parsed.format}: ${parsed.components.length} component(s), ${prioritized.length} advisory candidate(s). ` +
+      "Versions are declared in the SBOM and have not been verified against a deployment.";
   } catch (error) {
-    sbomStatus.textContent = error.message || "SBOM konnte nicht analysiert werden.";
+    sbomStatus.textContent = error.message || "The SBOM could not be analyzed.";
   } finally {
     analyzeSbomButton.disabled = false;
   }
@@ -666,7 +666,7 @@ clearHistoryButton.addEventListener("click", async () => {
     clearHistoryButton.disabled = true;
     await renderHistory(activePage.url.origin);
   } catch (error) {
-    statusElement.textContent = `Verlauf konnte nicht gelöscht werden: ${error.message}`;
+    statusElement.textContent = `Could not clear history: ${error.message}`;
   }
 });
 

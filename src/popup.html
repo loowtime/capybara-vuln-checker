@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,69 +11,69 @@
       <img src="../assets/icons/capybara.svg" alt="" width="42" height="42">
       <div>
         <h1>Capybara Vuln Check</h1>
-        <p>Server, weitere Dienste &amp; CVE-Einordnung</p>
+        <p>Services, security findings, and CVE context</p>
       </div>
     </header>
 
     <main>
       <label class="authorization">
         <input id="authorized" type="checkbox">
-        <span>Ich bestätige für diesen Scan, dass ich berechtigt bin, die angezeigte Website zu prüfen: <strong id="authorized-origin">wird geladen</strong>.</span>
+        <span>For this scan, I confirm that I am authorized to assess this website: <strong id="authorized-origin">Loading</strong>.</span>
       </label>
       <label class="authorization">
         <input id="active-checks" type="checkbox">
-        <span>Begrenzte aktive Prüfung erlauben: maximal 10 feste HEAD-/GET-Prüfungen plus 10 anonyme HTML-Seiten im Same-Origin-Crawl (Tiefe 2, insgesamt höchstens 20 Anfragen). Gilt nur für diesen Scan. Nur auf freigegebenen Systemen einsetzen; auch GET kann Nebenwirkungen auslösen. Keine Cookies, Payloads, Formularübermittlung oder weiterverfolgten Redirects.</span>
+        <span>Allow limited active checks: up to 10 fixed HEAD/GET checks plus 10 anonymous same-origin HTML pages (depth 2, no more than 20 requests total). Applies to this scan only. Use only on authorized systems; even GET requests can have side effects. No cookies, payloads, form submissions, or followed redirects.</span>
       </label>
-      <button id="scan" type="button" disabled>Dienste &amp; CVEs prüfen</button>
+      <button id="scan" type="button" disabled>Scan services and CVEs</button>
       <p id="status" role="status" aria-live="polite">
-        Die Prüfung liest Antwort-Header und lädt die Seite dafür einmal neu.
+        The scan reads response headers and reloads the page once to capture them.
       </p>
-      <section class="actions" aria-label="Berichte und SBOM">
-        <button id="export-json" type="button" disabled>JSON-Bericht</button>
-        <button id="export-csv" type="button" disabled>CSV exportieren</button>
-        <button id="print-report" type="button" disabled>Drucken / PDF</button>
-        <button id="clear-history" type="button" disabled>Verlauf löschen</button>
-        <label class="file-picker" for="sbom-file">CycloneDX-/SPDX-SBOM importieren</label>
+      <section class="actions" aria-label="Reports and SBOM">
+        <button id="export-json" type="button" disabled>Export JSON</button>
+        <button id="export-csv" type="button" disabled>Export CSV</button>
+        <button id="print-report" type="button" disabled>Print / PDF</button>
+        <button id="clear-history" type="button" disabled>Clear history</button>
+        <label class="file-picker" for="sbom-file">Import CycloneDX or SPDX SBOM</label>
         <input id="sbom-file" type="file" accept=".json,application/json">
-        <button id="analyze-sbom" type="button" disabled>SBOM lokal analysieren</button>
+        <button id="analyze-sbom" type="button" disabled>Analyze SBOM locally</button>
         <p id="sbom-status" role="status" aria-live="polite"></p>
       </section>
-      <section id="tls" aria-label="TLS-Verbindungsprüfung"></section>
-      <section id="server" aria-label="Erkannter Webserver"></section>
-      <section id="components" aria-label="Erkannte CMS-Komponenten"></section>
-      <section id="third-parties" aria-label="Drittanbieter-Ressourcen"></section>
-      <section id="posture" aria-label="Passive Sicherheitsprüfung"></section>
-      <section id="history" aria-label="Lokaler Scan-Verlauf"></section>
-      <section id="finding-controls" class="finding-controls" aria-label="CVE-Liste filtern" hidden>
+      <section id="tls" aria-label="TLS connection checks"></section>
+      <section id="server" aria-label="Detected web server"></section>
+      <section id="components" aria-label="Detected CMS components"></section>
+      <section id="third-parties" aria-label="Third-party resources"></section>
+      <section id="posture" aria-label="Passive security checks"></section>
+      <section id="history" aria-label="Local scan history"></section>
+      <section id="finding-controls" class="finding-controls" aria-label="Filter CVE findings" hidden>
         <div class="filter-grid">
-          <label for="finding-search">Suche
-            <input id="finding-search" type="search" placeholder="CVE, Produkt, Beschreibung" autocomplete="off">
+          <label for="finding-search">Search
+            <input id="finding-search" type="search" placeholder="CVE, product, description" autocomplete="off">
           </label>
-          <label for="finding-priority">Priorität
+          <label for="finding-priority">Priority
             <select id="finding-priority">
-              <option value="">Alle</option>
-              <option value="kritisch">Kritisch</option>
-              <option value="hoch">Hoch</option>
-              <option value="mittel">Mittel</option>
-              <option value="niedrig">Niedrig</option>
-              <option value="unbestimmt">Unbestimmt</option>
+              <option value="">All</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+              <option value="unknown">Unknown</option>
             </select>
           </label>
         </div>
         <label class="filter-checkbox" for="finding-kev">
           <input id="finding-kev" type="checkbox">
-          <span>Nur CISA-KEV-Treffer</span>
+          <span>CISA KEV findings only</span>
         </label>
         <p id="finding-filter-status" role="status" aria-live="polite"></p>
       </section>
-      <section id="results" aria-label="Mögliche CVEs"></section>
-      <section id="coverage" aria-label="Prüfabdeckung und Grenzen"></section>
+      <section id="results" aria-label="Potential CVEs"></section>
+      <section id="coverage" aria-label="Scan coverage and limitations"></section>
       <p class="disclaimer">
-        Die Analyse kombiniert passive Hinweise mit optionalen, begrenzten HTTP-Prüfungen.
-        Keine Payloads, Login-Versuche oder Exploit-Ausführung. Hinweise ersetzen kein vollständiges
-        Audit und beweisen keine Ausnutzbarkeit.
-        Website-Adresse und Hostname werden nicht an NVD oder OSV gesendet;
-        OSV erhält nur Paketname und Versionshinweis.
+        The analysis combines passive findings with optional, bounded HTTP checks.
+        No payloads, login attempts, or exploit execution. Findings do not replace
+        a full audit and do not prove exploitability.
+        The website URL and hostname are not sent to NVD or OSV;
+        OSV receives only the package name and version hint.
       </p>
     </main>
     <script src="popup/scripts/technology-detection.js"></script>

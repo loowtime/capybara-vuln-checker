@@ -104,7 +104,7 @@ window.CapybaraDetection = (() => {
     }
   ];
 
-  // Wildcard-CPE: Versionsabgleich ist dann ausdrücklich unbestimmt (siehe cpe-matching).
+  // A wildcard CPE has no definitive version match (see cpe-matching).
   const productsWithoutVersion = [
     ["Apache HTTP Server", /\bapache(?:\/\d| http server\b|$)/i, "Webserver", "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*"],
     ["nginx", /\bnginx\b/i, "Webserver", "cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*"],
@@ -199,7 +199,7 @@ window.CapybaraDetection = (() => {
       .join("\n");
     const hints = [];
 
-    if (/cloudflare/i.test(text) || headers["cf-ray"]) hints.push("Cloudflare/CDN oder Reverse-Proxy");
+    if (/cloudflare/i.test(text) || headers["cf-ray"]) hints.push("Cloudflare/CDN or reverse proxy");
     if (/cloudfront/i.test(text) || headers["x-amz-cf-id"]) hints.push("Amazon CloudFront/CDN");
     if (/varnish/i.test(text) || headers["x-varnish"]) hints.push("Varnish-Cache/Reverse-Proxy");
     if (headers.via) hints.push("Proxy-Gateway (Via-Header)");
@@ -211,14 +211,14 @@ window.CapybaraDetection = (() => {
     const clientLibraries = [
       {
         name: "JavaScript: jQuery",
-        category: "JavaScript-Abhängigkeit",
+        category: "JavaScript dependency",
         osvPackage: { name: "jquery", ecosystem: "npm" },
         assetPattern: /(?:^|\/)jquery(?:\.min)?\.js$/i,
         expression: /(?:^|\/)jquery(?:[-.]v?)(\d+\.\d+(?:\.\d+)?)(?:[./-]|$)/i
       },
       {
         name: "JavaScript: Bootstrap",
-        category: "JavaScript-Abhängigkeit",
+        category: "JavaScript dependency",
         osvPackage: { name: "bootstrap", ecosystem: "npm" },
         assetPattern: /(?:^|\/)bootstrap(?:\.min)?\.js$/i,
         expression: /(?:^|\/)bootstrap(?:[-.]v?)(\d+\.\d+(?:\.\d+)?)(?:[./-]|$)/i
@@ -226,7 +226,7 @@ window.CapybaraDetection = (() => {
       {
         name: "JavaScript: Lodash",
         slug: "lodash",
-        category: "JavaScript-Abhängigkeit",
+        category: "JavaScript dependency",
         osvPackage: { name: "lodash", ecosystem: "npm" },
         assetPattern: /(?:^|\/)lodash(?:\.min)?\.js$/i,
         expression: /(?:^|\/)lodash(?:[-.]v?)(\d+\.\d+(?:\.\d+)?)(?:[./-]|$)/i,
@@ -234,7 +234,7 @@ window.CapybaraDetection = (() => {
       },
       {
         name: "JavaScript: AngularJS",
-        category: "JavaScript-Abhängigkeit",
+        category: "JavaScript dependency",
         osvPackage: { name: "angular", ecosystem: "npm" },
         assetPattern: /(?:^|\/)angular(?:\.min)?\.js$/i,
         expression: /(?:^|\/)angular(?:[-.]v?)(\d+\.\d+(?:\.\d+)?)(?:[./-]|$)/i
@@ -311,17 +311,17 @@ window.CapybaraDetection = (() => {
           ? queryVersion
           : null;
         addComponent({
-          name: `WordPress-Plugin: ${slug}`,
+          name: `WordPress plugin: ${slug}`,
           slug,
-          category: "WordPress-Plugin",
+          category: "WordPress plugin",
           version,
-          source: "geladene Plugin-Ressource",
+          source: "loaded plugin resource",
           confidence: "low",
           versionStatus: version ? "asset-query-unverified" : "unknown",
-          detectionMethod: "Plugin-Pfad und optionaler ver-Parameter einer bereits geladenen Ressource",
+          detectionMethod: "Plugin path and optional ver parameter from an already loaded resource",
           note: version
-            ? "Versionshinweis aus Asset-URL; kann eine Datei-/Cacheversion statt der installierten Plugin-Version sein."
-            : "Plugin-Pfad sichtbar, Versionsnummer nicht erkennbar."
+            ? "Version hint from an asset URL; it may be a file or cache version rather than the installed plugin version."
+            : "Plugin path is visible, but no version number was detected."
         });
       }
 
@@ -330,15 +330,15 @@ window.CapybaraDetection = (() => {
         addComponent({
           name: "Joomla JCE",
           slug: "jce",
-          category: "Joomla-Editor-Plugin",
+          category: "Joomla editor plugin",
           version: /^\d+(?:\.\d+){0,3}(?:-[0-9A-Za-z.-]+)?$/.test(queryVersion ?? "")
             ? queryVersion
             : null,
-          source: "geladene JCE-Ressource",
+          source: "loaded JCE resource",
           confidence: "low",
           versionStatus: "asset-query-unverified",
-          detectionMethod: "Pfad einer bereits geladenen Joomla-JCE-Ressource",
-          note: "JCE erkannt; aus öffentlichen Ressourcen ist die installierte Version oft nicht verlässlich ableitbar."
+          detectionMethod: "Path of an already loaded Joomla JCE resource",
+          note: "JCE detected; the installed version often cannot be reliably determined from public resources."
         });
       }
 
@@ -356,14 +356,14 @@ window.CapybaraDetection = (() => {
             category: library.category,
             osvPackage: library.osvPackage,
             version,
-            source: "geladene JavaScript-Ressource",
+            source: "loaded JavaScript resource",
             confidence: "low",
             versionStatus: version ? "asset-url-unverified" : "unknown",
-            detectionMethod: "Dateiname/Query-Parameter einer bereits geladenen Ressource",
+            detectionMethod: "File name or query parameter of an already loaded resource",
             cpe: version && library.cpe ? library.cpe(version) : null,
             note: version
-              ? "Versionshinweis aus einer öffentlich eingebundenen Asset-URL; vor einer Update-Entscheidung im Deployment bestätigen."
-              : "Bibliothek erkannt, aber keine verlässliche Versionsnummer in der geladenen Ressource gefunden."
+              ? "Version hint from a publicly loaded asset URL; verify it against the deployment before making an update decision."
+              : "Library detected, but no reliable version number was found in the loaded resource."
           });
         }
       }
@@ -372,7 +372,7 @@ window.CapybaraDetection = (() => {
     const security = [];
     const routeSources = [
       {
-        kind: "Ressource",
+        kind: "Resource",
         urls: resourceUrls
       },
       {
@@ -382,7 +382,7 @@ window.CapybaraDetection = (() => {
           .map((anchor) => anchor.href)
       },
       {
-        kind: "Formular",
+        kind: "Form",
         urls: Array.from(document.forms)
           .slice(0, 200)
           .map((form) => form.action || location.href)
@@ -432,10 +432,10 @@ window.CapybaraDetection = (() => {
       const paths = [...routeHints.keys()].sort();
       security.push({
         level: "info",
-        title: "API- und Verwaltungsrouten im Seiten-DOM erkannt",
-        detail: `${paths.length} gleich-origin Pfad-Hinweis(e) in bereits gerenderten Links, Formularen oder Ressourcen. Dynamische Segmente wurden redigiert; Query-Parameter und Fragmente wurden nicht übernommen. Die Pfade sind Recon-Hinweise, keine bestätigten Endpunkte; es wurden keine zusätzlichen Anfragen gesendet.`,
-        source: "Passive DOM-Analyse",
-        detectionMethod: "Same-Origin-Pfadabgleich in bereits gerenderten DOM-Referenzen ohne Netzwerkanfragen",
+        title: "API and administration routes found in the page DOM",
+        detail: `${paths.length} same-origin path hint(s) found in rendered links, forms, or resources. Dynamic segments were redacted; query parameters and fragments were omitted. These paths are reconnaissance hints, not confirmed endpoints. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Same-origin path matching in already rendered DOM references without network requests",
         confidence: "low",
         technicalEvidence: {
           paths,
@@ -449,8 +449,8 @@ window.CapybaraDetection = (() => {
     if (!isHttps) {
       security.push({
         level: "warning",
-        title: "Website wird über HTTP geladen",
-        detail: "HTTPS schützt die Verbindung vor Mitlesen und Manipulation. Prüfe, ob die Website vollständig auf HTTPS umgestellt werden kann."
+        title: "Website loaded over HTTP",
+        detail: "HTTPS protects the connection from eavesdropping and tampering. Consider whether the website can be served entirely over HTTPS."
       });
     }
 
@@ -527,29 +527,29 @@ window.CapybaraDetection = (() => {
     if (externalResources.size) {
       security.push({
         level: "info",
-        title: "Drittanbieter-Ressourcen erkannt",
-        detail: `${externalResources.size} externe Herkunft(en) über ${externalScriptCount} Skript(e), ${externalStylesheetCount} Stylesheet(s) und ${externalIframeCount} Frame(s). Prüfe Anbieter, Zweck und CSP-Freigaben; es wurden keine zusätzlichen Anfragen gesendet.`
+        title: "Third-party resources detected",
+        detail: `${externalResources.size} external origin(s) across ${externalScriptCount} script(s), ${externalStylesheetCount} stylesheet(s), and ${externalIframeCount} frame(s). Review the providers, purpose, and CSP allowlists. No additional requests were sent.`
       });
     }
     if (mixedContentCount) {
       security.push({
         level: "warning",
-        title: "Gemischte Inhalte (Mixed Content)",
-        detail: `${mixedContentCount} Ressource(n) werden per HTTP in die HTTPS-Seite eingebunden. Stelle die Ressourcen auf HTTPS um oder entferne sie.`
+        title: "Mixed content",
+        detail: `${mixedContentCount} resource(s) are loaded over HTTP on an HTTPS page. Serve these resources over HTTPS or remove them.`
       });
     }
     if (externalScriptsWithoutSri || externalStylesheetsWithoutSri) {
       security.push({
         level: "warning",
-        title: "Externe Skripte/Stylesheets ohne SRI",
-        detail: `${externalScriptsWithoutSri} Skript(e) und ${externalStylesheetsWithoutSri} Stylesheet(s) haben keine Subresource Integrity (SRI). Bei stabil versionierten CDN-Dateien SRI erwägen; dynamische Ressourcen sind nicht immer dafür geeignet.`
+        title: "External scripts or stylesheets without SRI",
+        detail: `${externalScriptsWithoutSri} script(s) and ${externalStylesheetsWithoutSri} stylesheet(s) have no Subresource Integrity (SRI). Consider SRI for versioned CDN files; dynamic resources may not be suitable.`
       });
     }
     if (externalIframesWithoutSandbox) {
       security.push({
         level: "info",
-        title: "Externe Frames ohne sandbox",
-        detail: `${externalIframesWithoutSandbox} externe Frame(s) haben kein sandbox-Attribut. Prüfe, ob die Einbettung nötig ist und sich mit einer möglichst restriktiven Sandbox betreiben lässt.`
+        title: "External frames without sandbox",
+        detail: `${externalIframesWithoutSandbox} external frame(s) have no sandbox attribute. Check whether embedding is required and whether a restrictive sandbox can be used.`
       });
     }
 
@@ -570,8 +570,8 @@ window.CapybaraDetection = (() => {
     if (crossOriginFormCount) {
       security.push({
         level: "info",
-        title: "Formulare mit Cross-Origin-Ziel",
-        detail: `${crossOriginFormCount} Formular(e) senden an eine andere Herkunft. Das kann beabsichtigt sein, etwa bei Zahlungsdiensten; gleiche jedes Ziel mit einer bekannten Allowlist ab und übermittle keine unnötigen Daten.`
+        title: "Forms with a cross-origin destination",
+        detail: `${crossOriginFormCount} form(s) submit to another origin. This may be intentional, for example for a payment provider; verify each destination against a known allowlist and avoid sending unnecessary data.`
       });
     }
 
@@ -591,15 +591,15 @@ window.CapybaraDetection = (() => {
     if (getPasswordForms) {
       security.push({
         level: "warning",
-        title: "Passwortformular mit GET-Methode",
-        detail: `${getPasswordForms} Passwortformular(e) verwenden GET. Zugangsdaten dürfen nicht in URL, Browser-Verlauf oder Referrer gelangen; verwende POST über HTTPS.`
+        title: "Password form uses GET",
+        detail: `${getPasswordForms} password form(s) use GET. Credentials should not appear in URLs, browser history, or referrers; use POST over HTTPS.`
       });
     }
     if (insecurePasswordForms) {
       security.push({
         level: "warning",
-        title: "Passwortformular sendet über HTTP",
-        detail: `${insecurePasswordForms} Passwortformular(e) senden an eine HTTP-Adresse. Zieladresse auf HTTPS umstellen.`
+        title: "Password form submits over HTTP",
+        detail: `${insecurePasswordForms} password form(s) submit to an HTTP address. Use an HTTPS destination.`
       });
     }
     if (passwordForms.length) {
@@ -635,10 +635,10 @@ window.CapybaraDetection = (() => {
       }
       security.push({
         level: "info",
-        title: "Passiver Loginformular-Audit",
-        detail: `${passwordForms.length} Passwortformular(e) erkannt; ${postFormCount} verwenden POST, ${httpsActionCount} haben ein HTTPS-Ziel, ${unknownActionCount} haben ein nicht auswertbares Ziel, ${passwordAutocompleteCount} kennzeichnen das Passwortfeld mit autocomplete und ${csrfNameHintCount} enthalten einen CSRF-ähnlichen Hidden-Fieldnamen. Es wurden keine Formularwerte gelesen oder Formulare abgesendet; CSRF-Schutz und Authentifizierungslogik wurden nicht validiert.`,
-        source: "Passive DOM-Analyse",
-        detectionMethod: "Auswertung von Formularmethoden und Feldattributen ohne Formularübermittlung",
+        title: "Passive login form audit",
+        detail: `${passwordForms.length} password form(s) detected; ${postFormCount} use POST, ${httpsActionCount} have an HTTPS destination, ${unknownActionCount} have an unreadable destination, ${passwordAutocompleteCount} label the password field with autocomplete, and ${csrfNameHintCount} contain a CSRF-like hidden field name. No form values were read or submitted; CSRF protection and authentication logic were not validated.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Inspection of form methods and field attributes without submitting forms",
         confidence: "low",
         technicalEvidence: {
           passwordFormCount: passwordForms.length,
@@ -696,12 +696,12 @@ window.CapybaraDetection = (() => {
 
     if (sensitiveGetForms || sensitiveHttpForms) {
       const risks = [];
-      if (sensitiveGetForms) risks.push(`${sensitiveGetForms} verwendet GET`);
-      if (sensitiveHttpForms) risks.push(`${sensitiveHttpForms} sendet an HTTP`);
+      if (sensitiveGetForms) risks.push(`${sensitiveGetForms} use GET`);
+      if (sensitiveHttpForms) risks.push(`${sensitiveHttpForms} submit to HTTP`);
       security.push({
         level: "warning",
-        title: "Sensible Formulardaten mit unsicherem Übertragungsweg",
-        detail: `${sensitiveFormCount} Formular(e) enthalten anhand von Feldtyp, autocomplete oder Feldnamen sensible Eingaben; ${risks.join(" und ")}. Prüfe Methode und Ziel auf HTTPS. Es wurden weder Feldwerte gelesen noch Anfragen gesendet.`,
+        title: "Sensitive form data uses an insecure transport",
+        detail: `${sensitiveFormCount} form(s) contain sensitive inputs based on field type, autocomplete, or field names; ${risks.join(" and ")}. Check that the method and destination use HTTPS. No field values were read and no requests were sent.`,
         technicalEvidence: {
           sensitiveFormCount,
           sensitiveGetForms,
@@ -742,7 +742,7 @@ window.CapybaraDetection = (() => {
       }
 
       if (fieldNames.length || hasPathQueryParameter(actionUrl)) {
-        endpointsWithPathInputs.add("Formular");
+        endpointsWithPathInputs.add("Form");
       }
     }
 
@@ -761,13 +761,13 @@ window.CapybaraDetection = (() => {
     if (endpointsWithPathInputs.size) {
       security.push({
         level: "info",
-        title: "Datei-/Pfad-Eingaben zur manuellen Prüfung erkannt",
-        detail: `Bereits gerenderte ${[...endpointsWithPathInputs].join(" und ")} enthalten Felder oder URL-Parameter mit Datei-/Pfadbezug. Das ist kein Nachweis für Path Traversal. Prüfe serverseitig feste Basisverzeichnisse, erlaubte Dateinamen und kanonische Pfadvalidierung. Es wurden keine Testwerte gesendet.`
+        title: "File or path inputs found for manual review",
+        detail: `Rendered ${[...endpointsWithPathInputs].join(" and ")} contain fields or URL parameters related to files or paths. This does not prove path traversal. Review server-side base directories, allowed filenames, and canonical path validation. No test values were sent.`
       });
     }
 
-    // Passiver Scan auf clientseitige Anti-Patterns. Werte und Schlüssel von
-    // clientseitigen Stores werden nie gelesen oder übertragen.
+    // Passively scan for client-side anti-patterns. Values and keys from
+    // client-side stores are never read or transmitted.
     const pageText = (document.documentElement?.outerHTML ?? "").slice(0, 1000000);
     const inlineScripts = Array.from(
       document.querySelectorAll("script:not([src])")
@@ -779,9 +779,9 @@ window.CapybaraDetection = (() => {
     const domXssSources = new Set();
     const domXssSinks = new Set();
     const sourcePatterns = [
-      ["URL-Daten", /\blocation\s*\.\s*(?:search|hash|href)\b|\bURLSearchParams\b/i],
+      ["URL data", /\blocation\s*\.\s*(?:search|hash|href)\b|\bURLSearchParams\b/i],
       ["Referrer", /\bdocument\s*\.\s*referrer\b/i],
-      ["Message-Daten", /\b[A-Za-z_$][\w$]*\.data\b/]
+      ["message data", /\b[A-Za-z_$][\w$]*\.data\b/]
     ];
     const sinkPatterns = [
       ["innerHTML/outerHTML", /\.\s*(?:innerHTML|outerHTML)\s*=/i],
@@ -824,8 +824,8 @@ window.CapybaraDetection = (() => {
     if (domXssScriptCount) {
       security.push({
         level: "info",
-        title: "Möglicher DOM-XSS-Datenfluss im Inline-Skript",
-        detail: `In ${domXssScriptCount} Inline-Skript(en) wurden Eingabequellen (${[...domXssSources].join(", ")}) und HTML-/Code-Sinks (${[...domXssSinks].join(", ")}) gemeinsam erkannt. Das ist eine statische Heuristik, kein nachgewiesener Datenfluss oder XSS. Prüfe Validierung, Escaping und sichere DOM-APIs; es wurden keine Payloads ausgeführt oder gesendet.`,
+        title: "Potential DOM XSS data flow in an inline script",
+        detail: `Both input sources (${[...domXssSources].join(", ")}) and HTML/code sinks (${[...domXssSinks].join(", ")}) were found in ${domXssScriptCount} inline script(s). This is a static heuristic, not a confirmed data flow or XSS. Review validation, escaping, and safe DOM APIs. No payloads were executed or sent.`,
         technicalEvidence: {
           inlineScriptCount: domXssScriptCount,
           sourceIndicators: [...domXssSources],
@@ -837,8 +837,8 @@ window.CapybaraDetection = (() => {
     if (messageHandlersWithoutOriginCheck) {
       security.push({
         level: "info",
-        title: "postMessage-Handler ohne erkennbaren event.origin-Zugriff",
-        detail: `${messageHandlersWithoutOriginCheck} Inline-Skript(e) verarbeiten event.data in einem message-Handler, ohne für dieselbe Event-Variable einen Zugriff auf event.origin zu zeigen. Prüfe eine exakte Origin-Allowlist und validiere zusätzlich das Nachrichtenformat; dies ist kein bestätigter Exploit.`,
+        title: "postMessage handler with no detected event.origin check",
+        detail: `${messageHandlersWithoutOriginCheck} inline script(s) process event.data in a message handler without a detected access to event.origin for the same event variable. Check for an exact origin allowlist and validate the message format. This is not a confirmed exploit.`,
         technicalEvidence: {
           inlineScriptCount: messageHandlersWithoutOriginCheck,
           originCheckDetected: false
@@ -848,15 +848,15 @@ window.CapybaraDetection = (() => {
     if (postMessageWildcard) {
       security.push({
         level: "info",
-        title: "postMessage mit Wildcard-Ziel erkannt",
-        detail: `${postMessageWildcard} Inline-Skript(e) rufen postMessage mit Ziel-Origin '*' auf. Das ist kein Nachweis einer Schwachstelle; prüfe, ob dabei sensible Daten versendet werden, und beschränke targetOrigin auf die Empfänger-Origin.`
+        title: "postMessage with a wildcard target detected",
+        detail: `${postMessageWildcard} inline script(s) call postMessage with target origin '*'. This does not prove a vulnerability; check whether sensitive data is sent and restrict targetOrigin to the recipient origin.`
       });
     }
     if (inlineWithoutNonce) {
       security.push({
         level: "info",
-        title: "Inline-Skripte ohne Nonce",
-        detail: `${inlineWithoutNonce} Inline-Skript(e) haben kein nonce-Attribut. Eine CSP mit Hashes oder Nonces könnte sie nicht ausführen; ohne schützende CSP sind sie Teil der XSS-Angriffsfläche.`
+        title: "Inline scripts without a nonce",
+        detail: `${inlineWithoutNonce} inline script(s) have no nonce attribute. A CSP using hashes or nonces may block them; without a protective CSP, they are part of the XSS attack surface.`
       });
     }
 
@@ -872,13 +872,13 @@ window.CapybaraDetection = (() => {
       if (sensitiveStorageKeys.length) {
         security.push({
           level: "info",
-          title: "Sensible Schlüsselnamen im clientseitigen Speicher",
-          detail: `${sensitiveStorageKeys.length} Schlüsselname(n) deuten auf Authentifizierungs- oder Geheimnisdaten hin. Es wurden nur Namen gelesen, keine Werte. XSS-lesbare Tokens im Web-Storage sind ein häufiger Fund; prüfe Server-Authentifizierung und Ausgabe.`,
+          title: "Sensitive key names in client-side storage",
+          detail: `${sensitiveStorageKeys.length} key name(s) suggest authentication or secret data. Only names were read, not values. Tokens accessible to XSS in web storage are a common finding; review server-side authentication and token delivery.`,
           technicalEvidence: { keyNames: sensitiveStorageKeys.slice(0, 10) }
         });
       }
     } catch {
-      // Speicherzugriff kann durch Browser-Einstellungen blockiert sein.
+      // Browser settings may block access to storage.
     }
 
     const debugMarkers = resourceUrls.filter((resource) =>
@@ -887,8 +887,8 @@ window.CapybaraDetection = (() => {
     if (debugMarkers.length) {
       security.push({
         level: "info",
-        title: "Entwicklungs-/Debug-Build erkannt",
-        detail: `${debugMarkers.length} geladene Ressource(n) stammen aus einer Entwicklungsumgebung (z. B. React Development, Vite/webpack-Dev-Server). Development-Builds sind größer, langsamer und geben interne Struktur preis.`
+        title: "Development or debug build detected",
+        detail: `${debugMarkers.length} loaded resource(s) appear to come from a development environment (for example, React Development or a Vite/webpack dev server). Development builds are larger, slower, and may reveal internal structure.`
       });
     }
 
@@ -899,8 +899,8 @@ window.CapybaraDetection = (() => {
     if (sourceMapHints.length) {
       security.push({
         level: "info",
-        title: "Source-Map-Hinweis im Seitenquelltext",
-        detail: `${sourceMapHints.length} Hinweis(e) auf Source-Maps im bereits gerenderten Quelltext. Öffentlich erreichbare Source-Maps geben Original-Quellcode und interne Struktur preis. Prüfe, ob .map-Dateien in Produktion ausgeliefert werden; es wurden keine zusätzlichen Anfragen gesendet.`
+        title: "Source map reference in page source",
+        detail: `${sourceMapHints.length} source map reference(s) were found in already rendered source. Publicly accessible source maps can expose original source code and internal structure. Check whether .map files are served in production. No additional requests were sent.`
       });
     }
 
@@ -920,29 +920,29 @@ window.CapybaraDetection = (() => {
         if (sensitiveNames.length) {
           security.push({
             level: "info",
-            title: "Sensible IndexedDB-Datenbanknamen",
-            detail: `${sensitiveNames.length} IndexedDB-Datenbank(en) deuten anhand des Namens auf Authentifizierungs- oder Geheimnisdaten hin. Es wurden nur Namen gelesen, keine Einträge.`,
+            title: "Sensitive IndexedDB database names",
+            detail: `${sensitiveNames.length} IndexedDB database name(s) suggest authentication or secret data. Only names were read, not entries.`,
             technicalEvidence: { databaseNames: sensitiveNames }
           });
         }
       }
     } catch {
-      // Datenbankauflistung kann durch Browser-Einstellungen blockiert sein.
+      // Browser settings may block database enumeration.
     }
 
-    // Passiver DOM-Scan auf offengelegte Geheimnisse. Werte werden nie vollständig
-    // übertragen: nur Typ, Anzahl und eine maskierte Vorschau.
+    // Passively scan the DOM for exposed secrets. Full values are never
+    // transmitted; only the type, count, and a masked preview are included.
     const secretPageText = pageText;
     const secretPatterns = [
-      ["warning", "AWS-Zugriffsschlüssel (AKIA)", /\bAKIA[0-9A-Z]{16}\b/g],
-      ["warning", "Privater Schlüssel im Seitenquelltext", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g],
-      ["warning", "Google-API-Schlüssel", /\bAIza[0-9A-Za-z_-]{35}\b/g],
-      ["warning", "Stripe-Live-Schlüssel", /\b(?:sk|rk)_live_[0-9a-zA-Z]{24,}\b/g],
+      ["warning", "AWS access key (AKIA)", /\bAKIA[0-9A-Z]{16}\b/g],
+      ["warning", "Private key in page source", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g],
+      ["warning", "Google API key", /\bAIza[0-9A-Za-z_-]{35}\b/g],
+      ["warning", "Stripe live key", /\b(?:sk|rk)_live_[0-9a-zA-Z]{24,}\b/g],
       ["warning", "GitHub-Token", /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g],
-      ["warning", "SendGrid-API-Schlüssel", /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g],
+      ["warning", "SendGrid API key", /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g],
       ["info", "Slack-Token", /\bxox[bpars]-[0-9a-zA-Z-]{10,}\b/g],
-      ["info", "Bearer-Token im Seitenquelltext", /\bBearer\s+[A-Za-z0-9._~-]{24,}/g],
-      ["info", "JSON-Web-Token im Seitenquelltext", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g]
+      ["info", "Bearer token in page source", /\bBearer\s+[A-Za-z0-9._~-]{24,}/g],
+      ["info", "JSON web token in page source", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g]
     ];
     const secretFindings = [];
     for (const [level, label, pattern] of secretPatterns) {
@@ -950,15 +950,15 @@ window.CapybaraDetection = (() => {
       if (!matches.length) continue;
       secretFindings.push({
         level,
-        title: `Offengelegtes Geheimnis: ${label}`,
-        detail: `${matches.length} Treffer im bereits gerenderten Seitenquelltext. Prüfe das Deployment: Schlüssel rotieren, aus dem Quelltext entfernen und über Geheimnisverwaltung ausliefern. Der vollständige Wert wurde nicht übertragen.`,
-        source: "Passive DOM-Analyse",
-        detectionMethod: "Musterabgleich im gerenderten DOM ohne zusätzliche Anfragen",
+        title: `Exposed secret: ${label}`,
+        detail: `${matches.length} match(es) in already rendered page source. Review the deployment, rotate the key, remove it from source, and provide it through a secrets manager. The full value was not transmitted.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
         confidence: matches.length === 1 && level === "info" ? "low" : "medium",
         technicalEvidence: {
           matchCount: matches.length,
           maskedPreviews: matches.slice(0, 3).map((match) =>
-            `${match.slice(0, 4)}… (Länge ${match.length})`
+            `${match.slice(0, 4)}… (length ${match.length})`
           )
         }
       });
@@ -1004,10 +1004,10 @@ window.CapybaraDetection = (() => {
     if (unsignedJwtCount || missingExpiryCount || expiredExpiryCount) {
       security.push({
         level: "info",
-        title: "JWT-Metadaten mit Prüfansätzen erkannt",
-        detail: `${unsignedJwtCount} Token(s) mit alg=none, ${missingExpiryCount} ohne exp-Claim und ${expiredExpiryCount} mit abgelaufenem exp-Claim gemäß lokaler Browseruhr unter den lokal auswertbaren JWTs. Header und Claims wurden nicht signaturverifiziert; serverseitige Akzeptanz ist unbekannt. Token- und Claim-Werte werden nicht exportiert.`,
-        source: "Passive DOM-Analyse",
-        detectionMethod: "Lokale Dekodierung ausgewählter JWT-Metadaten ohne Signaturprüfung oder Netzwerkanfragen",
+        title: "JWT metadata with review indicators detected",
+        detail: `Among locally parsed JWTs, ${unsignedJwtCount} use alg=none, ${missingExpiryCount} lack an exp claim, and ${expiredExpiryCount} have an exp claim that is expired according to the local browser clock. Headers and claims were not signature-verified; server-side acceptance is unknown. Token and claim values are not exported.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Local decoding of selected JWT metadata without signature verification or network requests",
         confidence: "low",
         technicalEvidence: {
           analyzedTokenCount: Math.min(jwtMatches.length, 50),
@@ -1037,14 +1037,14 @@ window.CapybaraDetection = (() => {
 
   async function inspectActivePage(tabId) {
     if (!browser.scripting?.executeScript) {
-      throw new Error("Firefox unterstützt die erforderliche Seitenanalyse-API nicht.");
+      throw new Error("Firefox does not support the required page analysis API.");
     }
     const [injection] = await browser.scripting.executeScript({
       target: { tabId },
       func: inspectPage
     });
     if (!injection?.result) {
-      throw new Error("Firefox hat kein Ergebnis für die passive Seitenanalyse zurückgegeben.");
+      throw new Error("Firefox returned no result for passive page analysis.");
     }
     return injection.result;
   }

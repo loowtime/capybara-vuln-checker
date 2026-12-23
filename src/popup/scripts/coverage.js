@@ -5,11 +5,11 @@
  */
 window.CapybaraCoverage = (() => {
   const STATE_LABELS = {
-    complete: "vollständig",
-    partial: "teilweise",
-    unavailable: "nicht verfügbar",
-    skipped: "nicht angewendet",
-    unverified: "nicht verifiziert"
+    complete: "Complete",
+    partial: "Partial",
+    unavailable: "Unavailable",
+    skipped: "Skipped",
+    unverified: "Unverified"
   };
 
   function entry(label, state, detail) {
@@ -20,7 +20,7 @@ window.CapybaraCoverage = (() => {
       statusLabel: STATE_LABELS[normalized],
       detail: typeof detail === "string" && detail.trim()
         ? detail.trim()
-        : "Keine weiteren Angaben."
+        : "No additional details."
     };
   }
 
@@ -34,58 +34,58 @@ window.CapybaraCoverage = (() => {
       : 0;
     return entries
       ? entry(
-        "HTTP-Response-Header",
+        "HTTP response headers",
         "complete",
-        `${entries} ausgewählte Antwort-Header der Hauptseite ausgewertet.`
+        `Analyzed ${entries} selected response header(s) from the main page.`
       )
       : entry(
-        "HTTP-Response-Header",
+        "HTTP response headers",
         "unavailable",
-        "Es wurden keine ausgewerteten Antwort-Header erfasst."
+        "No response headers were captured for analysis."
       );
   }
 
   function pageCheck(pageAnalysis) {
     return pageAnalysis === false
       ? entry(
-        "Passive Seitenanalyse",
+        "Passive page analysis",
         "unavailable",
-        "DOM, Formulare und geladene Ressourcen konnten für diesen Lauf nicht ausgewertet werden."
+        "The DOM, forms, and loaded resources could not be analyzed during this run."
       )
       : entry(
-        "Passive Seitenanalyse",
+        "Passive page analysis",
         "complete",
-        "DOM, Formulare und bereits geladene Ressourcen passiv ausgewertet; keine zusätzlichen Requests."
+        "The DOM, forms, and already loaded resources were analyzed passively; no additional requests were sent."
       );
   }
 
   function tlsCheck(report) {
     if (!report || typeof report !== "object") {
       return entry(
-        "TLS-Verbindungsmetadaten",
+        "TLS connection metadata",
         "skipped",
-        "TLS-Metadaten wurden für diesen Lauf nicht angefordert."
+        "TLS metadata was not requested for this run."
       );
     }
     if (!report.available) {
       return entry(
-        "TLS-Verbindungsmetadaten",
+        "TLS connection metadata",
         "unavailable",
-        report.reason ?? "Firefox hat keine TLS-Metadaten geliefert."
+        report.reason ?? "Firefox did not provide TLS metadata."
       );
     }
-    const protocol = report.metadata?.protocolVersion ?? "Protokoll unbekannt";
+    const protocol = report.metadata?.protocolVersion ?? "Unknown protocol";
     const issues = Array.isArray(report.issues) ? report.issues.length : 0;
     return entry(
-      "TLS-Verbindungsmetadaten",
+      "TLS connection metadata",
       "complete",
-      `${protocol} ausgewertet; ${issues} TLS-Hinweis(e). Es wurde nur die Hauptseiten-Verbindung geprüft.`
+      `${protocol} analyzed; ${issues} TLS finding(s). Only the main page connection was checked.`
     );
   }
 
   function queryCheck(label, input, noun) {
     if (!input || typeof input !== "object") {
-      return entry(label, "skipped", `${noun} wurde für diesen Lauf nicht abgefragt.`);
+      return entry(label, "skipped", `${noun} was not queried during this run.`);
     }
     const queries = count(input.queries);
     const failed = Math.min(count(input.failed), queries);
@@ -93,33 +93,33 @@ window.CapybaraCoverage = (() => {
       return entry(
         label,
         "skipped",
-        `Keine passende ${noun}-Abfrage möglich; es wurden keine Anfragen ausgelöst.`
+        `No matching ${noun} query was possible; no requests were sent.`
       );
     }
     if (!failed) {
-      return entry(label, "complete", `${queries} ${noun}-Abfrage(n) ohne Fehler.`);
+      return entry(label, "complete", `${queries} ${noun} quer${queries === 1 ? "y" : "ies"} completed without errors.`);
     }
     if (failed === queries) {
       return entry(
         label,
         "unavailable",
-        `Alle ${queries} ${noun}-Abfrage(n) sind fehlgeschlagen; das Ergebnis ist unvollständig.`
+        `All ${queries} ${noun} quer${queries === 1 ? "y" : "ies"} failed; the result is incomplete.`
       );
     }
     return entry(
       label,
       "partial",
-      `${failed} von ${queries} ${noun}-Abfrage(n) fehlgeschlagen; das Ergebnis ist unvollständig.`
+      `${failed} of ${queries} ${noun} quer${queries === 1 ? "y" : "ies"} failed; the result is incomplete.`
     );
   }
 
   function threatIntelCheck(input) {
-    const label = "CISA KEV & FIRST EPSS";
+    const label = "CISA KEV and FIRST EPSS";
     if (!input || input.required !== true) {
       return entry(
         label,
         "skipped",
-        "Keine CVE-IDs vorhanden; die Feeds wurden nicht abgefragt."
+        "No CVE IDs were available, so the feeds were not queried."
       );
     }
     const kev = input.kev === true;
@@ -128,14 +128,14 @@ window.CapybaraCoverage = (() => {
       return entry(
         label,
         "complete",
-        "CISA-KEV-Katalog und FIRST-EPSS-Werte erfolgreich abgefragt."
+        "The CISA KEV catalog and FIRST EPSS scores were queried successfully."
       );
     }
     if (!kev && !epss) {
       return entry(
         label,
         "unavailable",
-        "CISA KEV und FIRST EPSS konnten nicht abgefragt werden; die Priorität beruht nur auf CVSS und Zuordnungsqualität."
+        "CISA KEV and FIRST EPSS could not be queried; prioritization is based on CVSS and match confidence only."
       );
     }
     const missing = [!kev ? "CISA KEV" : null, !epss ? "FIRST EPSS" : null]
@@ -143,60 +143,60 @@ window.CapybaraCoverage = (() => {
     return entry(
       label,
       "partial",
-      `${missing.join(" und ")} nicht verfügbar; die übrigen Signale wurden ausgewertet.`
+      `${missing.join(" and ")} unavailable; the remaining signals were analyzed.`
     );
   }
 
   function advisoryCheck(input) {
     if (!input || typeof input !== "object") {
       return entry(
-        "Kuratierter Advisory-Katalog",
+        "Curated advisory catalog",
         "skipped",
-        "Der lokale Advisory-Katalog wurde für diesen Lauf nicht geprüft."
+        "The local advisory catalog was not checked during this run."
       );
     }
     return entry(
-      "Kuratierter Advisory-Katalog",
+      "Curated advisory catalog",
       "complete",
-      `${count(input.matches)} Kandidat(en) aus dem lokal gepflegten Katalog geprüft; keine externe Abfrage.`
+      `Checked ${count(input.matches)} candidate(s) from the locally maintained catalog; no external query was made.`
     );
   }
 
   function historyCheck(input) {
     if (!input || typeof input !== "object") {
       return entry(
-        "Lokale Scan-Historie",
+        "Local scan history",
         "skipped",
-        "Die lokale Historie wurde für diesen Lauf nicht geschrieben."
+        "Local history was not written during this run."
       );
     }
     if (input.state === "recorded") {
       return entry(
-        "Lokale Scan-Historie",
+        "Local scan history",
         "complete",
-        "Snapshot lokal gespeichert (maximal 30 pro Website-Ursprung, nicht synchronisiert)."
+        "Snapshot saved locally (up to 30 per website origin; not synced)."
       );
     }
     if (input.state === "failed") {
       return entry(
-        "Lokale Scan-Historie",
+        "Local scan history",
         "unavailable",
-        `Snapshot konnte nicht gespeichert werden: ${input.detail ?? "unbekannter Fehler"}.`
+        `The snapshot could not be saved: ${input.detail ?? "unknown error"}.`
       );
     }
     return entry(
-      "Lokale Scan-Historie",
+      "Local scan history",
       "skipped",
-      "Die lokale Historie wurde für diesen Lauf nicht geschrieben."
+      "Local history was not written during this run."
     );
   }
 
   function activeCheck(input) {
     if (!input || input.requested !== true) {
       return entry(
-        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "Opt-in low-impact HTTP checks",
         "skipped",
-        "Nicht aktiviert; es wurden keine zusätzlichen Website-Anfragen ausgelöst."
+        "Not enabled; no additional website requests were sent."
       );
     }
     const requests = count(input.requests);
@@ -208,55 +208,55 @@ window.CapybaraCoverage = (() => {
     const crawlPages = count(input.crawlPages);
     const maxCrawlPages = count(input.maxCrawlPages);
     const crawlDetails = maxCrawlPages
-      ? ` Crawl: ${crawlPages} von maximal ${maxCrawlPages} HTML-Seiten, Tiefe höchstens 2.`
+      ? ` Crawl: ${crawlPages} of at most ${maxCrawlPages} HTML pages, depth up to 2.`
       : "";
     const details =
-      `${requests} von maximal ${maxRequests} HTTP-Anfragen an denselben Origin;` +
-      `${crawlDetails} Robots.txt-Pfade werden nicht weiter abgerufen; keine Cookies/Credentials, Payloads, Formularübermittlung oder weiterverfolgten Redirects.`;
+      `${requests} of at most ${maxRequests} HTTP requests to the same origin;` +
+      `${crawlDetails} robots.txt paths are not fetched; no cookies or credentials, payloads, form submissions, or followed redirects.`;
     if (!requests) {
       return entry(
-        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "Opt-in low-impact HTTP checks",
         "unavailable",
-        "Prüfung war aktiviert, aber es wurde keine Anfrage ausgeführt."
+        "Checks were enabled, but no requests were made."
       );
     }
     const skipped = count(input.skippedUnsafeSourceMaps);
     const skippedDetail = skipped
-      ? ` ${skipped} nicht gleich-origin-konforme oder URL-authentifizierte Source-Map-Referenz(en) wurden übersprungen.`
+      ? ` Skipped ${skipped} cross-origin or URL-authenticated source map reference(s).`
       : "";
     if (!failed) {
       return entry(
-        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "Opt-in low-impact HTTP checks",
         "complete",
         `${details}${skippedDetail}`
       );
     }
     if (failed === requests) {
       return entry(
-        "Opt-in Low-Impact-HTTP-Prüfungen",
+        "Opt-in low-impact HTTP checks",
         "unavailable",
-        `${failed} Anfrage(n) schlugen fehl.${skippedDetail}`
+        `${failed} request(s) failed.${skippedDetail}`
       );
     }
     return entry(
-      "Opt-in Low-Impact-HTTP-Prüfungen",
+      "Opt-in low-impact HTTP checks",
       "partial",
-      `${failed} von ${requests} Anfrage(n) schlugen fehl.${skippedDetail}`
+      `${failed} of ${requests} request(s) failed.${skippedDetail}`
     );
   }
 
   function sbomCheck(input) {
     if (!input || typeof input !== "object") {
       return entry(
-        "SBOM-Import",
+        "SBOM import",
         "skipped",
-        "Es wurde keine SBOM analysiert."
+        "No SBOM was analyzed."
       );
     }
     return entry(
-      "SBOM-Import",
+      "SBOM import",
       "complete",
-      `${input.format ?? "SBOM"} lokal eingelesen; ${count(input.components)} Komponente(n). Die Datei wurde nicht hochgeladen.`
+      `${input.format ?? "SBOM"} read locally; ${count(input.components)} component(s). The file was not uploaded.`
     );
   }
 
@@ -267,11 +267,11 @@ window.CapybaraCoverage = (() => {
         checks: [
           sbomCheck(source.sbom),
           entry(
-            "SBOM-Versionsangaben",
+            "SBOM version data",
             "unverified",
-            "Versionsangaben stammen aus der SBOM-Deklaration und wurden nicht gegen ein Deployment verifiziert."
+            "Version data comes from the SBOM declaration and was not verified against a deployment."
           ),
-          queryCheck("OSV-Paketabgleich", source.osv, "OSV"),
+          queryCheck("OSV package lookup", source.osv, "OSV"),
           threatIntelCheck(source.threatIntel)
         ]
       };
@@ -283,8 +283,8 @@ window.CapybaraCoverage = (() => {
         pageCheck(source.pageAnalysis),
         tlsCheck(source.tls),
         activeCheck(source.activeChecks),
-        queryCheck("NVD-CPE-Abgleich", source.nvd, "NVD"),
-        queryCheck("OSV-Paketabgleich", source.osv, "OSV"),
+        queryCheck("NVD CPE lookup", source.nvd, "NVD"),
+        queryCheck("OSV package lookup", source.osv, "OSV"),
         threatIntelCheck(source.threatIntel),
         advisoryCheck(source.advisory),
         historyCheck(source.history)

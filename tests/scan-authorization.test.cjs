@@ -30,7 +30,7 @@ test("rejects non-origin authorization scopes", () => {
 
   assert.throws(
     () => authorization.authorize("https://site.example.test/private"),
-    /exakten HTTP-\/HTTPS-Origin/
+    /exact HTTP or HTTPS origin/
   );
   assert.equal(authorization.consume("https://site.example.test", true), false);
 });

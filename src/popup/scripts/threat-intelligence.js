@@ -6,7 +6,7 @@ window.CapybaraThreatIntel = (() => {
 
   function parseKevFeed(payload) {
     if (!payload || !Array.isArray(payload.vulnerabilities)) {
-      throw new Error("CISA-KEV-Feed hat ein unerwartetes Format.");
+      throw new Error("The CISA KEV feed returned an unexpected format.");
     }
     const entries = new Map();
     for (const record of payload.vulnerabilities) {
@@ -36,7 +36,7 @@ window.CapybaraThreatIntel = (() => {
     }
 
     const response = await fetcher(KEV_URL);
-    if (!response.ok) throw new Error(`CISA KEV antwortet mit HTTP ${response.status}.`);
+    if (!response.ok) throw new Error(`CISA KEV returned HTTP ${response.status}.`);
     const entries = parseKevFeed(await response.json());
     if (storage) {
       await storage.set({
@@ -51,7 +51,7 @@ window.CapybaraThreatIntel = (() => {
 
   async function fetchEpss(cveIds, fetcher = fetch) {
     if (!Array.isArray(cveIds)) {
-      throw new Error("FIRST-EPSS-Abfrage benötigt eine Liste von CVE-IDs.");
+      throw new Error("A FIRST EPSS query requires a list of CVE IDs.");
     }
     const ids = [...new Set(cveIds.filter((id) => /^CVE-\d{4}-\d+$/i.test(id ?? "")))];
     const results = new Map();
@@ -61,10 +61,10 @@ window.CapybaraThreatIntel = (() => {
       const url = new URL(EPSS_URL);
       url.searchParams.set("cve", batch.join(","));
       const response = await fetcher(url.toString());
-      if (!response.ok) throw new Error(`FIRST EPSS antwortet mit HTTP ${response.status}.`);
+      if (!response.ok) throw new Error(`FIRST EPSS returned HTTP ${response.status}.`);
       const payload = await response.json();
       if (!Array.isArray(payload?.data)) {
-          throw new Error("FIRST-EPSS-Antwort hat ein unerwartetes Format.");
+          throw new Error("FIRST EPSS returned an unexpected response format.");
       }
       for (const record of payload.data) {
           if (!record || typeof record !== "object" || Array.isArray(record)) continue;
@@ -92,7 +92,7 @@ window.CapybaraThreatIntel = (() => {
 
   async function enrichFindings(findings, options = {}) {
     if (!Array.isArray(findings)) {
-      throw new Error("Threat-Intelligence-Abgleich benötigt eine Liste von Befunden.");
+      throw new Error("Threat intelligence enrichment requires a list of findings.");
     }
     const fetcher = options.fetch ?? fetch;
     const storage = options.storage ?? globalThis.browser?.storage?.local ?? null;

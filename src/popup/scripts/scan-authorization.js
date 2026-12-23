@@ -7,7 +7,7 @@ window.CapybaraScanAuthorization = (() => {
       !["http:", "https:"].includes(target.protocol) ||
       target.origin !== origin
     ) {
-      throw new Error("Die Bestätigung muss an einen exakten HTTP-/HTTPS-Origin gebunden sein.");
+      throw new Error("Authorization must be bound to an exact HTTP or HTTPS origin.");
     }
     confirmedOrigin = target.origin;
   }

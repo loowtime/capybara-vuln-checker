@@ -64,8 +64,8 @@ window.CapybaraSbom = (() => {
       confidence: versionConflict ? "low" : "medium",
       versionStatus: versionConflict ? "ambiguous" : "declared-unverified",
       note: versionConflict
-        ? "Versionsangaben im SBOM und Package URL widersprechen sich; kein OSV-Abgleich bis zur manuellen Klärung."
-        : "Angabe aus importiertem SBOM; nicht gegen ein installiertes Deployment verifiziert."
+        ? "The SBOM version and package URL conflict; OSV lookup is skipped until this is resolved manually."
+        : "Declared in the imported SBOM; not verified against an installed deployment."
     };
   }
 
@@ -91,22 +91,22 @@ window.CapybaraSbom = (() => {
 
   function parse(content) {
     if (typeof content !== "string" || !content.trim()) {
-      throw new Error("SBOM-Datei ist leer oder kein Text.");
+      throw new Error("The SBOM file is empty or is not text.");
     }
     if (new TextEncoder().encode(content).byteLength > MAX_FILE_SIZE) {
-      throw new Error("SBOM-Datei überschreitet die Grenze von 5 MiB.");
+      throw new Error("The SBOM file exceeds the 5 MiB limit.");
     }
     let document;
     try {
       document = JSON.parse(content);
     } catch {
-      throw new Error("SBOM muss gültiges JSON enthalten (CycloneDX oder SPDX).");
+      throw new Error("The SBOM must contain valid JSON in CycloneDX or SPDX format.");
     }
 
     let format;
     let rawPackages;
     if (document?.bomFormat === "CycloneDX" && Array.isArray(document.components)) {
-      format = `CycloneDX ${document.specVersion ?? "unbekannt"}`;
+      format = `CycloneDX ${document.specVersion ?? "unknown"}`;
       rawPackages = collectCycloneComponents(document.components);
     } else if (
       typeof document?.spdxVersion === "string" &&
@@ -128,11 +128,11 @@ window.CapybaraSbom = (() => {
         )?.referenceLocator
         }));
     } else {
-      throw new Error("Unbekanntes SBOM-Format. Unterstützt werden CycloneDX JSON und SPDX JSON.");
+      throw new Error("Unknown SBOM format. Supported formats are CycloneDX JSON and SPDX JSON.");
     }
 
     if (rawPackages.length > 20_000) {
-      throw new Error("SBOM enthält mehr als 20.000 Komponenten.");
+      throw new Error("The SBOM contains more than 20,000 components.");
     }
     const components = rawPackages
       .filter((pkg) => typeof pkg?.name === "string" && pkg.name.trim())

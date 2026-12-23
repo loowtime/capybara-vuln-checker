@@ -1,167 +1,152 @@
 # Capybara Vuln Check
 
-<p align="center">
-  <img src="docs/capybara-popup.png" alt="Kompakte Beispielansicht des Capybara Vuln Check Popups" width="460">
-</p>
+A passive Firefox extension that provides update and security findings for
+websites you own or are explicitly authorized to assess. Detected product and
+version combinations are matched against the NVD using CPE, with additional
+OSV results, a curated advisory catalog, CISA KEV, and FIRST EPSS. No additional
+requests are sent to the website unless you opt in.
 
-Eine passive Firefox-Erweiterung, die auf eigenen oder ausdrücklich autorisiert
-geprüften Websites Update- und Sicherheits-Hinweise liefert: erkannte
-Produkt-/Versions-Kombinationen werden über CPE mit der NVD abgeglichen,
-ergänzt um OSV, einen kuratierten Advisory-Katalog sowie CISA KEV und FIRST
-EPSS. Ohne Opt-in werden keine zusätzlichen Verbindungen zur Website aufgebaut.
-Die CVE-/Versionsangaben im Screenshot sind Beispieldaten.
+## Features
 
-## Funktionen
+- **Passive by default**: selected response headers from the main page, DOM
+  resources that are already loaded, and optional TLS metadata from the
+  existing request. No crawling or additional website requests without a
+  separate opt-in. No payloads, login attempts, port scans, or exploit
+  execution.
+- **Technology detection** from server banners, generator metadata, and asset
+  URLs. Supports nginx, Apache, IIS, Tomcat, PHP, OpenSSL, Node.js, Caddy,
+  Lighttpd, OpenResty, LiteSpeed, Varnish, Envoy, Traefik, Gunicorn, uWSGI,
+  Jetty, WordPress and its plugins, Drupal, Joomla, JCE, jQuery, Bootstrap,
+  Lodash, AngularJS, and more.
+- **Live CVE lookup**: NVD queries by CPE, paginated up to 500 entries per
+  product with truncation reported beyond that limit; OSV for npm components;
+  and a curated advisory catalog for WordPress plugins, JCE, and PHP. Products
+  without a detected version are queried as unverified wildcard candidates.
+- **Prioritization** based on CVSS, EPSS, CISA KEV status, attack vector, and
+  NVD references tagged as exploits. Exploit-tagged references are prioritized
+  within the same risk level. These references do not prove an exploit is
+  available or functional. KEV and EPSS are queried live; the KEV feed is
+  cached locally for 24 hours.
+- **TLS certificates**: detects expired certificates, certificates expiring
+  within 30 days, and certificates whose validity period has not started,
+  based on certificate data provided by Firefox.
+- **Security posture**: CSP including Report-Only, unsafe exceptions, and
+  `base-uri`; HSTS and preload prerequisites; clickjacking, MIME, Referrer, and
+  Permissions-Policy; COOP/COEP/CORP; CORS configuration; and cookie
+  attributes including `__Host-` and `__Secure-` prefix rules.
+- **DOM analysis**: third-party resources by origin, missing
+  Subresource Integrity, frames without `sandbox`, mixed content, password
+  forms, sensitive fields submitted through GET or to HTTP destinations,
+  possible DOM XSS source/sink patterns, and message handlers with no
+  recognizable access to `event.origin`. Same-origin API, authentication, and
+  administration routes found in rendered links, forms, and resources are
+  reported as reconnaissance hints. Query strings and fragments are omitted,
+  and dynamic path segments are redacted. These patterns are manual review
+  hints, not proof of an exploit. Password forms are passively summarized by
+  method, HTTPS destination, password autocomplete, and CSRF-like hidden field
+  names. Field values are never read and forms are never submitted.
+- **Secret scan**: passively matches the rendered DOM for AWS, Google, Stripe
+  live, GitHub, SendGrid, and Slack tokens, bearer tokens, and JWTs. Only the
+  type, count, and a masked preview (such as `AKIA…`) are reported; the full
+  value never leaves the page. Selected JWT metadata is checked locally for
+  `alg=none`, missing `exp`, or expired `exp` claims. Claims and signatures are
+  not verified, and token or claim values are not exported.
+- **Client-side anti-patterns**: wildcard `postMessage` targets, inline scripts
+  without a nonce, sensitive key names in localStorage/sessionStorage (names
+  only, never values), development/debug builds, and source map hints in
+  rendered source.
+- **Opt-in low-impact checks**: before every scan, confirm that you are
+  authorized to assess the displayed origin. With a separate opt-in, the
+  extension sends at most 10 fixed HEAD/GET checks plus an anonymous
+  same-origin crawl of at most 10 HTML pages to depth 2, for no more than 20
+  requests total. Each page is limited to 128 KiB of HTML. Query links,
+  known action-like paths, and non-HTML files are skipped. Page content is
+  processed locally only for links and login-form metadata; HTML is not stored
+  or exported. Checks include `security.txt`, `robots.txt` (limited `Disallow`
+  and same-origin sitemap hints), fixed paths for `.env`, `.git/HEAD`,
+  `backup.zip`, `swagger.json`, and `openapi.json`, plus same-origin source
+  maps. Redirects are not followed, cookies/credentials are not sent, forms
+  are not submitted, and payloads are not used. `security.txt` and `robots.txt`
+  are limited to 4 KiB each. Paths listed in `robots.txt` are not fetched, and
+  sitemap URLs are not followed. Cross-origin and URL-authenticated source
+  maps are skipped. Findings are candidates for manual verification, not
+  confirmed vulnerabilities. Even GET requests can cause side effects on
+  misconfigured applications, so use this only on authorized systems.
+- **Reports and history**: JSON/CSV export, browser print/PDF, local history
+  (up to 30 snapshots per origin, not synced, deletable), local filters, and a
+  coverage report that records which sources were fully evaluated in each run.
+- **SBOM import**: CycloneDX and SPDX JSON up to 5 MiB and 20,000 components.
 
-- **Passiv**: ausgewählte Response-Header der Hauptseite, bereits geladene
-  DOM-Ressourcen und (optional) TLS-Metadaten des ohnehin laufenden Requests.
-  Ohne gesondertes Opt-in kein Crawling und keine zusätzlichen Website-
-  Anfragen. Keine Payloads, Login-Versuche, Ports oder Exploit-Ausführung.
-- **Technologieerkennung** aus Server-Bannern, Generator-Meta und Asset-URLs:
-  nginx, Apache, IIS, Tomcat, PHP, OpenSSL, Node.js, Caddy, Lighttpd,
-  OpenResty, LiteSpeed, Varnish, Envoy, Traefik, Gunicorn, uWSGI, Jetty,
-  WordPress (inkl. Plugins), Drupal, Joomla, JCE, jQuery, Bootstrap, Lodash,
-  AngularJS und mehr.
-- **CVE-Abgleich live**: NVD per CPE (paginiert bis 500 Einträge pro Produkt,
-  darüber gekennzeichnet), OSV für npm-Komponenten und ein kuratierter
-  Advisory-Katalog für WordPress-Plugins, JCE und PHP. Produkte ohne erkennbare
-  Version werden als unbestätigte Wildcard-Kandidaten abgefragt.
-- **Priorisierung**: Triage aus CVSS, EPSS-Score, CISA-KEV-Status und
-  Angriffsvektor sowie NVD-Referenzen mit Exploit-Tag; diese Referenzen werden
-  innerhalb gleicher Prioritätsstufen vorgezogen. Exploit-Hinweise sind kein
-  Beleg für verfügbare oder funktionierende Exploits. KEV/EPSS werden live
-  abgefragt (KEV-Feed 24 h lokal gecacht).
-- **TLS-Zertifikate**: Ablauf, baldiges Ablaufdatum (innerhalb von 30 Tagen)
-  und ein noch nicht gestarteter Gültigkeitszeitraum werden aus den von Firefox
-  gelieferten Zertifikatsdaten erkannt.
-- **Security-Posture**: CSP (inkl. Report-Only, unsichere Ausnahmen, base-uri),
-  HSTS mit Preload-Prüfung, Clickjacking-, MIME-, Referrer- und
-  Permissions-Policy, COOP/COEP/CORP, CORS-Konfiguration sowie Cookie-Attribute
-  inkl. `__Host-`/`__Secure-`-Präfixregeln.
-- **DOM-Analyse**: Drittanbieter-Ressourcen je Ursprung, fehlende
-  Subresource-Integrity, Frames ohne sandbox, Mixed Content, Passwortformulare,
-  sensible Felder per GET oder HTTP-Ziel, Hinweise auf Datei-/Pfad-Eingaben,
-  mögliche DOM-XSS-Quelle/Sink-Muster und message-Handler ohne erkennbaren
-  Zugriff auf `event.origin`. Erkannte Same-Origin-API-, Auth- und
-  Verwaltungsrouten aus bereits gerenderten Links, Formularen und Ressourcen
-  werden als Recon-Hinweise ausgegeben; Query-/Fragmentdaten und dynamische
-  Pfadsegmente werden nicht übernommen. Diese Muster sind manuelle Prüfhilfen,
-  keine Exploit-Nachweise. Passwortformulare werden passiv nach Methode,
-  HTTPS-Ziel, Passwort-Autocomplete und CSRF-ähnlichen Hidden-Fieldnamen
-  zusammengefasst; Feldwerte werden nicht gelesen und Formulare nicht gesendet.
-- **Geheimnis-Scan**: passiver Musterabgleich im gerenderten DOM auf AWS-,
-  Google-, Stripe-Live-, GitHub-, SendGrid- und Slack-Token, Bearer-Token und
-  JWTs. Nur Typ, Anzahl und maskierte Vorschau (`AKIA…`); der vollständige Wert
-  verlässt die Seite nie. Bei JWTs werden ausgewählte Metadaten lokal auf
-  `alg=none`, fehlende oder abgelaufene `exp`-Claims geprüft. Claims und
-  Signaturen werden nicht verifiziert; Token- und Claim-Werte werden nicht
-  exportiert.
-- **Clientseitige Anti-Patterns**: postMessage-Aufrufe mit Wildcard-Ziel,
-  Inline-Skripte ohne Nonce, sensible Schlüsselnamen in localStorage/
-  sessionStorage (nur Namen, nie Werte), Development-/Debug-Builds und
-  Source-Map-Hinweise im gerenderten Quelltext.
-- **Opt-in Low-Impact-Prüfung**: vor jedem Scan muss die Berechtigung für den
-  angezeigten Origin erneut bestätigt werden. Bei zusätzlichem Opt-in erfolgen
-  maximal 10 feste HEAD-/GET-Prüfungen sowie ein anonymer Same-Origin-Crawl
-  mit maximal 10 HTML-Seiten und Tiefe 2, insgesamt höchstens 20 Anfragen.
-  Der Crawl liest pro Seite höchstens 128 KiB HTML; Query-Links, bekannte
-  aktionsartige Pfade und Nicht-HTML-Dateien werden ausgelassen. Seiteninhalte
-  werden nur lokal für Link- und Loginformular-Metadaten verarbeitet; das HTML
-  wird weder gespeichert noch exportiert. Zusätzlich geprüft werden
-  `security.txt`, `robots.txt` (begrenzte `Disallow`- und gleich-origin
-  Sitemap-Hinweise), feste Pfade für `.env`, `.git/HEAD`, `backup.zip`,
-  `swagger.json` und `openapi.json` sowie gleich-origin Source-Maps.
-  Redirects werden nicht verfolgt, Cookies/Credentials nicht gesendet,
-  Formulare nicht abgesendet und Payloads nicht verwendet. `security.txt` und
-  `robots.txt` werden zur Auswertung auf jeweils maximal 4 KiB begrenzt. Aus
-  `robots.txt` gefundene Pfade werden nicht weiter abgerufen; Sitemap-URLs
-  werden nicht verfolgt. Nicht gleich-origin-konforme und
-  URL-authentifizierte Source-Maps werden übersprungen. Treffer sind Kandidaten
-  zur manuellen Verifikation, keine bestätigten Schwachstellen. Auch GET kann
-  auf fehlkonfigurierten Anwendungen Nebenwirkungen auslösen; nur auf
-  freigegebenen Systemen ausführen.
-- **Berichte & Verlauf**: JSON-/CSV-Export, Druck/PDF über den Browser,
-  lokaler Verlauf (30 Snapshots pro Ursprung, nicht synchronisiert, löschbar),
-  lokale Filter sowie ein Coverage-Bericht, der pro Lauf dokumentiert, welche
-  Quellen vollständig ausgewertet wurden.
-- **SBOM-Import**: CycloneDX- und SPDX-JSON bis 5 MiB / 20.000 Komponenten.
-
-## Projektstruktur
+## Project structure
 
 ```text
-manifest.json             Firefox-Einstiegspunkt
-assets/icons/             Erweiterungssymbole
+manifest.json             Firefox entry point
+assets/icons/             Extension icons
 src/
-  background.js             Header-Erfassung beim Seitenreload
-  popup.html                Popup-Einstiegspunkt
-  popup/scripts/            Erkennung, NVD/OSV, Abdeckung, Filter, UI und Orchestrierung
-  styles/                   Popup-Styles
-tests/                      Offline-Tests ohne Netzwerkzugriff
+  background.js             Captures headers during a page reload
+  popup.html                Popup entry point
+  popup/scripts/            Detection, NVD/OSV, coverage, filters, UI, and orchestration
+  styles/                   Popup styles
+tests/                      Offline tests with no network access
 ```
 
-Die Erweiterung hat absichtlich keinen Build-Schritt: Firefox lädt die Dateien
-direkt über `manifest.json` und `src/popup.html`.
+The extension intentionally has no build step. Firefox loads files directly
+from `manifest.json` and `src/popup.html`.
 
-## Installation zum Testen
+## Temporary installation in Firefox
 
-1. Öffne `about:debugging` in Firefox.
-2. Wähle **Dieser Firefox** und **Temporäres Add-on laden**.
-3. Wähle die Datei `manifest.json` aus diesem Verzeichnis.
-4. Öffne eine eigene oder ausdrücklich autorisierte Website und klicke auf das
-   Capybara-Symbol.
-5. Bestätige für den angezeigten Origin erneut, dass du zur Prüfung berechtigt
-   bist, und starte den Scan. Die Bestätigung gilt nur für diesen Scan. Beim
-   ersten Scan fragt Firefox optional nach Host-Zugriff, der
-   „Scripting“-Berechtigung für die passive DOM-Analyse und bei HTTPS nach
-   den TLS-Metadaten. Die Seite wird zur Header-Erfassung einmal neu geladen.
+1. Open `about:debugging` in Firefox.
+2. Select **This Firefox**, then **Load Temporary Add-on**.
+3. Select the `manifest.json` file in this directory.
+4. Open a website you own or are explicitly authorized to assess, then click
+   the Capybara icon.
+5. Confirm that you are authorized to assess the displayed origin, then start
+   the scan. Confirmation applies to this scan only. On the first scan,
+   Firefox may ask for host access, the `scripting` permission for passive DOM
+   analysis, and TLS metadata access for HTTPS pages. The page reloads once to
+   capture response headers.
 
-Nach Änderungen an `manifest.json` muss das Add-on unter `about:debugging`
-entfernt und erneut geladen werden.
+After changing `manifest.json`, remove and reload the add-on from
+`about:debugging`.
 
-## Grenzen und Datenschutz
+## Limitations and privacy
 
-- Alles sind **Hinweise, kein Beweis**: ein NVD-CPE-Treffer zeigt nicht, dass
-  das System verwundbar ist; ein leerer Befund beweist keine Sicherheit.
-  CVSS bewertet die Schwachstelle allgemein, nicht die Website-Konfiguration.
-  Ohne die erneute Berechtigungsbestätigung und die separate Opt-in-Checkbox
-  werden keine zusätzlichen Prüfpfad- oder Crawl-Anfragen an die Website
-  gesendet.
-- Übertragen werden nur: das CPE an die NVD, Paketname/Ökosystem/Version an
-  OSV und CVE-IDs an KEV/EPSS. Keine Website-URL, kein Hostname, keine
-  Cookie-, Formular- oder JWT-Claim-Werte. Passive Routen- und JWT-Metadaten-
-  Hinweise werden lokal ermittelt; Routen sind gleich-origin, Query/Fragmente
-  werden ausgelassen und dynamische Pfadsegmente redigiert. NVD-Anfragen laufen
-  nacheinander mit 6,2 s Abstand; NVD kann drosseln oder vorübergehend nicht
-  erreichbar sein.
-- Versionsangaben aus Bannern, Asset-URLs (`ver`-Parameter) und SBOMs sind
-  ausdrücklich unbestätigt. Bei Distributionspaketen (Debian, Ubuntu …) können
-  Fixes zurückportiert sein; der Upstream-Vergleich löst dann falsche Alarme
-  aus, Distributions-Advisories bleiben maßgeblich.
-- Der kuratierte Advisory-Katalog ist klein, manuell gepflegt und keine
-  vollständige CVE-Datenbank; unbekannte Plugin-Versionen verlangen manuelle
-  Prüfung.
-- CSP- und Policy-Hinweise sind keine Konfigurationsempfehlung — Richtlinien
-  müssen vor Durchsetzung an die Website angepasst und getestet werden.
-- Bei fehlgeschlagenem TLS-Handshake liefert Firefox möglicherweise kein
-  `onHeadersReceived`-Ereignis; solche Fehler können nicht zuverlässig
-  klassifiziert werden. TLS-Metadaten verlassen den Browser nicht, sind aber
-  in JSON-/CSV-Exporten enthalten.
-- `webRequestBlocking` (TLS-Metadaten), `scripting` (passive Seitenanalyse)
-  und der Host-Zugriff für die Opt-in-HTTP-Prüfung sind optionale Berechtigungen,
-  die erst beim Scan-Start angefragt werden.
+- Findings are **hints, not proof**. An NVD CPE match does not establish that a
+  system is vulnerable, and no findings do not prove that it is secure. CVSS
+  describes a vulnerability in general, not a website's configuration. No
+  additional endpoint or crawl requests are sent without fresh authorization
+  confirmation and the separate opt-in.
+- Only the CPE is sent to NVD, package name/ecosystem/version to OSV, and CVE
+  IDs to KEV/EPSS. The website URL, hostname, cookie values, form values, and
+  JWT claims are not sent. Route and JWT metadata hints are collected locally.
+  Routes are same-origin, query strings and fragments are omitted, and dynamic
+  path segments are redacted. NVD requests are sequential with a 6.2-second
+  delay; NVD may throttle requests or be temporarily unavailable.
+- Versions inferred from banners, asset URLs (`ver` parameters), and SBOMs are
+  unverified. Distribution packages (Debian, Ubuntu, and others) may
+  backport fixes, so upstream comparisons can produce false positives.
+  Distribution advisories remain authoritative.
+- The curated advisory catalog is small, maintained manually, and is not a
+  complete CVE database. Unknown plugin versions require manual review.
+- CSP and policy findings are not configuration recommendations. Adapt and
+  test policies for the website before enforcing them.
+- If a TLS handshake fails, Firefox may not emit an `onHeadersReceived` event,
+  so such failures cannot be classified reliably. TLS metadata stays in the
+  browser but is included in JSON/CSV exports.
+- `webRequestBlocking` (TLS metadata), `scripting` (passive page analysis), and
+  host access for opt-in HTTP checks are optional permissions requested only
+  when a scan starts.
 
-Die aktive HTTP-Prüfung läuft nur nach erneuter Bestätigung für den angezeigten
-Origin und zusätzlichem Opt-in. Das Opt-in wird nach jedem Scan zurückgesetzt.
-Alle Anfragen bleiben am bestätigten Origin; der Crawl sendet keine Cookies,
-folgt keinen Redirects und übermittelt keine Formulare. Ohne diese Optionen
-werden keine zusätzlichen Prüfpfad- oder Crawl-Anfragen an die Website
-gesendet. Der normale Scan lädt die Seite zur passiven Header-Erfassung einmal
-neu.
+Active HTTP checks require fresh authorization confirmation for the displayed
+origin and a separate opt-in. The opt-in resets after each scan. All requests
+stay on the confirmed origin; the crawler sends no cookies, follows no
+redirects, and submits no forms. Without both options, no additional endpoint
+or crawl requests are sent. A normal scan reloads the page once to capture
+passive response headers.
 
-## Entwicklung und Tests
+## Development and tests
 
-Die Tests laufen offline mit Node.js und greifen nicht auf Websites oder die
-NVD zu:
+Tests run offline with Node.js and do not access websites or the NVD:
 
 ```sh
 npm test

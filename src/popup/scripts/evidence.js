@@ -1,12 +1,12 @@
 window.CapybaraEvidence = {
   attach(finding, context = {}) {
-    const source = finding.source ?? "Lokale passive Prüfung";
+    const source = finding.source ?? "Local passive scan";
     const detectionMethod = finding.detectionMethod ?? context.detectionMethod ??
       (source.includes("NVD")
-        ? "NVD-Abgleich mit erkannter CPE"
+        ? "NVD lookup using the detected CPE"
         : source.includes("OSV")
-          ? "OSV-Abgleich mit Paketkoordinate und Version"
-          : "Passive Auswertung sichtbarer HTTP-Header oder DOM-Metadaten");
+          ? "OSV lookup using the package coordinate and version"
+          : "Passive analysis of visible HTTP headers or DOM metadata");
     const confidence = finding.confidence ?? context.confidence ?? "medium";
     const technicalEvidence = {
       ...(context.technicalEvidence ?? {}),

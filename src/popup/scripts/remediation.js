@@ -1,15 +1,15 @@
 
 window.CapybaraRemediation = (() => {
   const SLA_DAYS = {
-    kritisch: 1,
-    hoch: 7,
-    mittel: 30,
-    niedrig: 90,
-    unbestimmt: null
+    critical: 1,
+    high: 7,
+    medium: 30,
+    low: 90,
+    unknown: null
   };
 
   function plan(finding, observedAt = new Date().toISOString()) {
-    const level = finding.risk?.level ?? "unbestimmt";
+    const level = finding.risk?.level ?? "unknown";
     const days = SLA_DAYS[level];
 
     const kevKnown = finding.kev === true ||
@@ -19,18 +19,18 @@ window.CapybaraRemediation = (() => {
     const versionStatus =
       finding.technicalEvidence?.versionStatus ?? "unknown";
 
-    let action = "Manuelle Sicherheitsbewertung durchführen.";
+    let action = "Perform a manual security assessment.";
 
     if (kevKnown) {
-      action = "Bekannt ausgenutzte Schwachstelle priorisiert beheben. Patch- und Herstellerhinweise prüfen.";
-    } else if (level === "kritisch") {
-      action = "Sofortige technische Bewertung und schnellstmögliche Behebung.";
-    } else if (level === "hoch") {
-      action = "Zeitnahe Aktualisierung auf eine nachweislich sichere Version.";
-    } else if (level === "mittel") {
-      action = "Update im nächsten geplanten Wartungsfenster einplanen.";
-    } else if (level === "niedrig") {
-      action = "Update im regulären Wartungszyklus berücksichtigen.";
+      action = "Prioritize remediation of the known exploited vulnerability. Review vendor and patch guidance.";
+    } else if (level === "critical") {
+      action = "Assess immediately and remediate as soon as possible.";
+    } else if (level === "high") {
+      action = "Update promptly to a version verified as safe.";
+    } else if (level === "medium") {
+      action = "Schedule the update for the next maintenance window.";
+    } else if (level === "low") {
+      action = "Include the update in the regular maintenance cycle.";
     }
 
     const baseDate = new Date(observedAt);

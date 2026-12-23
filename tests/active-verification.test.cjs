@@ -102,15 +102,15 @@ test("checks fixed exposure paths and same-origin source maps without reading se
   ]);
   const titles = result.findings.map((finding) => finding.title);
   const robots = result.findings.find((finding) =>
-    finding.title === "Robots.txt enthält Recon-Pfadhinweise"
+    finding.title === "robots.txt contains reconnaissance path hints"
   );
 
   assert.equal(result.requests, 10);
   assert.equal(result.failedRequests, 0);
   assert.equal(result.skippedUnsafeSourceMaps, 1);
   assert(securityTxtResponse.readBytes <= 4096);
-  assert(titles.includes("security.txt gefunden"));
-  assert(titles.includes("Robots.txt enthält Recon-Pfadhinweise"));
+  assert(titles.includes("security.txt found"));
+  assert(titles.includes("robots.txt contains reconnaissance path hints"));
   assert.equal(
     JSON.stringify(result.findings).includes("security@example.test"),
     false
@@ -119,12 +119,12 @@ test("checks fixed exposure paths and same-origin source maps without reading se
   assert.equal(robots.technicalEvidence.sitemapHints.join("|"), "/sitemap.xml");
   assert.equal(JSON.stringify(robots).includes("must-not-leak"), false);
   assert.equal(JSON.stringify(robots).includes("external.example"), false);
-  assert(titles.includes("Möglicherweise öffentlich erreichbarer sensibler Endpunkt"));
-  assert(titles.includes("Sensibler Endpunkt antwortet mit Zugriffsschutz"));
-  assert(titles.includes("Source-Map öffentlich ausgeliefert"));
-  assert(titles.includes("Source-Map-Inhaltstyp nicht bestätigt"));
+  assert(titles.includes("Potentially exposed sensitive endpoint"));
+  assert(titles.includes("Sensitive endpoint is access-controlled"));
+  assert(titles.includes("Source map is publicly served"));
+  assert(titles.includes("Source map content type was not confirmed"));
   assert.equal(titles.filter((title) =>
-    title === "Möglicherweise öffentlich erreichbarer sensibler Endpunkt"
+    title === "Potentially exposed sensitive endpoint"
   ).length, 3);
   assert.equal(
     requests.some(({ url }) =>
@@ -181,7 +181,7 @@ test("enforces the request budget and refuses non-origin scopes before network a
     verification.run("https://site.example.test/path", [], async () => {
       assert.fail("Invalid scope must not cause a request");
     }),
-    /bestätigten HTTP-\/HTTPS-Origin/
+    /confirmed HTTP or HTTPS origin/
   );
 });
 
@@ -244,7 +244,7 @@ test("crawls only bounded same-origin HTML links without queries, credentials, o
     { crawl: true }
   );
   const crawlFinding = result.findings.find((finding) =>
-    finding.title === "Begrenzter Same-Origin-Crawl abgeschlossen"
+    finding.title === "Bounded same-origin crawl completed"
   );
 
   assert(crawlFinding);
@@ -324,7 +324,7 @@ test("caps the crawl at ten pages and the combined opt-in checks at twenty reque
     { crawl: true }
   );
   const crawlFinding = result.findings.find((finding) =>
-    finding.title === "Begrenzter Same-Origin-Crawl abgeschlossen"
+    finding.title === "Bounded same-origin crawl completed"
   );
 
   assert.equal(result.requests, 20);

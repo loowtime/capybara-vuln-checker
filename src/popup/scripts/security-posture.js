@@ -8,16 +8,16 @@ window.CapybaraPosture = {
     if (!isHttps) {
       findings.push({
         level: "warning",
-        title: "HSTS nicht sinnvoll über HTTP prüfbar",
-        detail: "Rufe die Website über HTTPS auf. Strict-Transport-Security wird von Browsern nur über sichere Verbindungen berücksichtigt."
+        title: "HSTS cannot be meaningfully checked over HTTP",
+        detail: "Open the website over HTTPS. Browsers consider Strict-Transport-Security only on secure connections."
       });
     } else {
       const hsts = header("strict-transport-security");
       if (!hsts) {
         findings.push({
           level: "warning",
-          title: "HSTS fehlt",
-          detail: "Strict-Transport-Security kann Browser auf HTTPS festlegen. Prüfe eine passende max-age und ob includeSubDomains für deine Subdomains geeignet ist."
+          title: "HSTS is missing",
+          detail: "Strict-Transport-Security can keep browsers on HTTPS. Check that max-age is appropriate and that includeSubDomains suits your subdomains."
         });
       } else {
         const directives = hsts.split(";")
@@ -36,30 +36,30 @@ window.CapybaraPosture = {
         if (duplicateDirectives.length) {
           findings.push({
             level: "warning",
-            title: "HSTS enthält doppelte Direktiven",
-            detail: `Doppelte HSTS-Direktive(n): ${duplicateDirectives.join(", ")}. Entferne Mehrdeutigkeiten und prüfe den tatsächlich ausgelieferten Header.`,
+            title: "HSTS contains duplicate directives",
+            detail: `Duplicate HSTS directive(s): ${duplicateDirectives.join(", ")}. Remove ambiguity and check the header actually served.`,
             technicalEvidence: { duplicateDirectives }
           });
         }
         if (maxAge === null) {
           findings.push({
             level: "warning",
-            title: "HSTS max-age fehlt oder ist ungültig",
-            detail: "Der HSTS-Header enthält keine eindeutig gültige numerische max-age. Browser können die Richtlinie dadurch ignorieren.",
+            title: "HSTS max-age is missing or invalid",
+            detail: "The HSTS header does not contain a valid, unambiguous numeric max-age. Browsers may ignore the policy.",
             technicalEvidence: { observedHeader: hsts }
           });
         } else if (maxAge === 0) {
           findings.push({
             level: "warning",
-            title: "HSTS wird deaktiviert",
-            detail: "max-age=0 löscht eine zuvor gespeicherte HSTS-Richtlinie für diesen Host. Prüfe, ob das beabsichtigt ist.",
+            title: "HSTS is being disabled",
+            detail: "max-age=0 removes a previously stored HSTS policy for this host. Check whether this is intentional.",
             technicalEvidence: { maxAge }
           });
         } else if (maxAge < 15_552_000) {
           findings.push({
             level: "warning",
-            title: "HSTS max-age ist kürzer als sechs Monate",
-            detail: "Prüfe, ob eine längere max-age passend ist. HSTS-Preload nur nach Prüfung aller Subdomains erwägen.",
+            title: "HSTS max-age is shorter than six months",
+            detail: "Consider whether a longer max-age is appropriate. Consider HSTS preload only after reviewing all subdomains.",
             technicalEvidence: { maxAge }
           });
         }
@@ -67,8 +67,8 @@ window.CapybaraPosture = {
         if (hasPreload && (maxAge === null || maxAge < 31_536_000 || !hasIncludeSubDomains)) {
           findings.push({
             level: "warning",
-            title: "HSTS-Preload-Deklaration erfüllt nicht die üblichen Voraussetzungen",
-            detail: "Der Header enthält preload, aber max-age beträgt nicht mindestens ein Jahr oder includeSubDomains fehlt. Prüfe die Preload-Voraussetzungen und ob alle Subdomains dauerhaft HTTPS unterstützen.",
+            title: "HSTS preload declaration does not meet common requirements",
+            detail: "The header includes preload, but max-age is less than one year or includeSubDomains is missing. Review preload requirements and confirm that all subdomains can permanently support HTTPS.",
             technicalEvidence: { maxAge, includeSubDomains: hasIncludeSubDomains }
           });
         }
@@ -78,10 +78,10 @@ window.CapybaraPosture = {
     if (!csp) {
       findings.push({
         level: cspReportOnly ? "info" : "warning",
-        title: cspReportOnly ? "CSP ist nur im Report-Only-Modus aktiv" : "Content Security Policy fehlt",
+        title: cspReportOnly ? "CSP is in Report-Only mode" : "Content Security Policy is missing",
         detail: cspReportOnly
-          ? "Content-Security-Policy-Report-Only erzwingt die Richtlinie nicht. Nach Prüfung der Reports kann eine CSP schrittweise durchgesetzt werden."
-          : "Eine passende CSP kann die Auswirkungen bestimmter Injection-Fehler begrenzen. Zunächst im Report-Only-Modus testen und an die Anwendung anpassen."
+          ? "Content-Security-Policy-Report-Only does not enforce the policy. After reviewing reports, a CSP can be enforced gradually."
+          : "An appropriate CSP can limit the impact of some injection flaws. Test it in Report-Only mode first and adapt it to the application."
       });
     } else {
       const directives = new Map();
@@ -95,22 +95,22 @@ window.CapybaraPosture = {
       if (!directives.has("default-src")) {
         findings.push({
           level: "info",
-          title: "CSP ohne default-src",
-          detail: "Prüfe, ob eine restriktive default-src als Fallback für nicht explizit gesetzte Ressourcentypen sinnvoll ist."
+          title: "CSP has no default-src",
+          detail: "Consider a restrictive default-src as a fallback for resource types that are not explicitly configured."
         });
       }
       if (directives.get("object-src")?.trim() !== "'none'") {
         findings.push({
           level: "info",
-          title: "CSP beschränkt object-src nicht auf none",
-          detail: "Wenn die Website keine Legacy-Plugins benötigt, object-src 'none' prüfen, um eingebettete Plugin-Inhalte zu begrenzen."
+          title: "CSP does not restrict object-src to none",
+          detail: "If the website does not need legacy plugins, consider object-src 'none' to restrict embedded plugin content."
         });
       }
       if (!directives.has("base-uri")) {
         findings.push({
           level: "info",
-          title: "CSP ohne base-uri",
-          detail: "Prüfe base-uri 'self' oder 'none', um unerwartete Änderungen des Basis-URLs einzuschränken."
+          title: "CSP has no base-uri",
+          detail: "Consider base-uri 'self' or 'none' to restrict unexpected changes to the base URL."
         });
       }
     }
@@ -154,8 +154,8 @@ window.CapybaraPosture = {
     if (duplicateDirectives.size) {
       findings.push({
         level: "warning",
-        title: "CSP enthält doppelte Direktiven",
-        detail: `Doppelte CSP-Direktive(n): ${[...duplicateDirectives].join(", ")}. Browser ignorieren spätere Vorkommen derselben Direktive; prüfe die tatsächlich wirksame Richtlinie.`,
+        title: "CSP contains duplicate directives",
+        detail: `Duplicate CSP directive(s): ${[...duplicateDirectives].join(", ")}. Browsers ignore later occurrences of the same directive; check the effective policy.`,
         technicalEvidence: { duplicateDirectives: [...duplicateDirectives] }
       });
     }
@@ -164,16 +164,16 @@ window.CapybaraPosture = {
         .filter((issue) => issue === "unsafe-eval" || issue === "unsafe-inline");
       findings.push({
         level: "warning",
-        title: "CSP erlaubt unsichere Skript-Ausnahmen",
-        detail: `Die wirksame Skript-Quellliste enthält ${issues.join(" und ")}. Entferne die Ausnahme, sofern die Anwendung sie nicht benötigt; bei Inline-Skripten Nonces oder Hashes prüfen.`,
+        title: "CSP allows unsafe script exceptions",
+        detail: `The effective script source list includes ${issues.join(" and ")}. Remove the exception if the application does not need it; consider nonces or hashes for inline scripts.`,
         technicalEvidence: { scriptPolicyIssues: issues }
       });
     }
     if (scriptPolicyIssues.has("broad-source")) {
       findings.push({
         level: "warning",
-        title: "CSP-Skriptquellen sind weit gefasst",
-        detail: "script-src (oder dessen default-src-Fallback) erlaubt eine breite Quelle wie *, http:, https:, data: oder blob:. Begrenze Skripte auf erforderliche Origins und prüfe mögliche Auswirkungen vor Änderungen.",
+        title: "CSP script sources are broad",
+        detail: "script-src (or its default-src fallback) allows a broad source such as *, http:, https:, data:, or blob:. Restrict scripts to required origins and assess potential impact before making changes.",
         technicalEvidence: { scriptPolicyIssue: "broad-source" }
       });
     }
@@ -181,23 +181,23 @@ window.CapybaraPosture = {
     if (!header("x-content-type-options").split(",").some((value) => value.trim().toLowerCase() === "nosniff")) {
       findings.push({
         level: "warning",
-        title: "X-Content-Type-Options: nosniff fehlt",
-        detail: "nosniff reduziert MIME-Type-Sniffing durch Browser."
+        title: "X-Content-Type-Options: nosniff is missing",
+        detail: "nosniff reduces MIME type sniffing by browsers."
       });
     }
     if (!header("x-frame-options") && !/frame-ancestors\b/i.test(csp)) {
       findings.push({
         level: "warning",
-        title: "Clickjacking-Schutz nicht erkannt",
-        detail: "Setze eine passende CSP frame-ancestors-Richtlinie oder X-Frame-Options, falls Einbettung nicht benötigt wird."
+        title: "No clickjacking protection detected",
+        detail: "If framing is not required, consider an appropriate CSP frame-ancestors policy or X-Frame-Options."
       });
     }
     const referrerPolicy = header("referrer-policy");
     if (!referrerPolicy) {
       findings.push({
         level: "info",
-        title: "Referrer-Policy fehlt",
-        detail: "Eine explizite Referrer-Policy, zum Beispiel strict-origin-when-cross-origin, macht die Referrer-Freigabe vorhersehbarer."
+        title: "Referrer-Policy is missing",
+        detail: "An explicit Referrer-Policy, such as strict-origin-when-cross-origin, makes referrer sharing more predictable."
       });
     } else {
       const supportedPolicies = new Set([
@@ -217,15 +217,15 @@ window.CapybaraPosture = {
       if (!effectivePolicy) {
         findings.push({
           level: "warning",
-          title: "Referrer-Policy ist ungültig oder unbekannt",
-          detail: "Im Header wurde keine unterstützte Referrer-Policy erkannt. Prüfe Schreibweise und tatsächlich wirksame Richtlinie.",
+          title: "Referrer-Policy is invalid or unknown",
+          detail: "No supported Referrer-Policy was found in the header. Check the spelling and effective policy.",
           technicalEvidence: { observedHeader: referrerPolicy }
         });
       } else if (["unsafe-url", "no-referrer-when-downgrade"].includes(effectivePolicy)) {
         findings.push({
           level: "warning",
-          title: "Referrer-Policy gibt umfangreiche URL-Informationen frei",
-          detail: `Die wirksame Richtlinie "${effectivePolicy}" kann bei sicheren Cross-Origin-Navigationen mehr Referrer-Informationen als nötig übertragen. Prüfe strict-origin-when-cross-origin oder eine restriktivere Policy.`,
+          title: "Referrer-Policy exposes extensive URL information",
+          detail: `The effective policy "${effectivePolicy}" may send more referrer information than necessary during secure cross-origin navigation. Consider strict-origin-when-cross-origin or a more restrictive policy.`,
           technicalEvidence: { effectivePolicy }
         });
       }
@@ -234,8 +234,8 @@ window.CapybaraPosture = {
     if (!permissionsPolicy) {
       findings.push({
         level: "info",
-        title: "Permissions-Policy fehlt",
-        detail: "Prüfe, ob nicht benötigte Browser-Funktionen wie Kamera oder Mikrofon für diese Website eingeschränkt werden sollten."
+        title: "Permissions-Policy is missing",
+        detail: "Consider restricting browser features such as the camera or microphone if the website does not need them."
       });
     } else {
       const sensitiveFeatures = new Set([
@@ -251,8 +251,8 @@ window.CapybaraPosture = {
       if (unrestrictedFeatures.length) {
         findings.push({
           level: "warning",
-          title: "Permissions-Policy gibt sensible Funktionen global frei",
-          detail: `Für ${[...new Set(unrestrictedFeatures)].join(", ")} ist eine Wildcard-Freigabe konfiguriert. Beschränke die Allowlist auf erforderliche Origins und prüfe eingebettete Inhalte.`,
+          title: "Permissions-Policy globally allows sensitive features",
+          detail: `A wildcard permission is configured for ${[...new Set(unrestrictedFeatures)].join(", ")}. Restrict the allowlist to required origins and review embedded content.`,
           technicalEvidence: { unrestrictedFeatures: [...new Set(unrestrictedFeatures)] }
         });
       }
@@ -260,15 +260,15 @@ window.CapybaraPosture = {
     if (!header("cross-origin-opener-policy")) {
       findings.push({
         level: "info",
-        title: "Cross-Origin-Opener-Policy fehlt",
-        detail: "Für Anwendungen mit Bedarf an Browser-Isolation kann COOP sinnvoll sein; prüfe mögliche Auswirkungen auf Pop-ups und Anmeldungen."
+        title: "Cross-Origin-Opener-Policy is missing",
+        detail: "COOP may help applications that need browser isolation; review its potential effects on pop-ups and sign-in flows."
       });
     }
     if (!header("cross-origin-embedder-policy")) {
       findings.push({
         level: "info",
-        title: "Cross-Origin-Embedder-Policy fehlt",
-        detail: "COEP kann zusammen mit COOP die Isolation für Anwendungen mit Bedarf an SharedArrayBuffer stärken; vor Aktivierung Kompatibilität prüfen."
+        title: "Cross-Origin-Embedder-Policy is missing",
+        detail: "COEP can strengthen isolation alongside COOP for applications that need SharedArrayBuffer. Check compatibility before enabling it."
       });
     }
 
@@ -278,8 +278,8 @@ window.CapybaraPosture = {
     ) {
       findings.push({
         level: "info",
-        title: "CORS-Header-Kombination prüfen",
-        detail: "Access-Control-Allow-Origin: * und Access-Control-Allow-Credentials: true passen nicht zusammen; Browser erlauben bei Wildcard-Origin keine credentialed Cross-Origin-Antworten."
+        title: "Review the CORS header combination",
+        detail: "Access-Control-Allow-Origin: * cannot be combined with Access-Control-Allow-Credentials: true. Browsers do not allow credentialed cross-origin responses with a wildcard origin."
       });
     }
 
@@ -287,36 +287,36 @@ window.CapybaraPosture = {
       if (cookieFlags.invalidHostPrefix) {
         findings.push({
           level: "warning",
-          title: "Ungültige __Host-Cookie-Attribute",
-          detail: `${cookieFlags.invalidHostPrefix} Cookie(s) mit __Host- Präfix erfüllen nicht alle Anforderungen (Secure, Path=/ und kein Domain-Attribut). Cookie-Werte werden nicht gespeichert.`
+          title: "Invalid __Host- cookie attributes",
+          detail: `${cookieFlags.invalidHostPrefix} cookie(s) with the __Host- prefix do not meet all requirements (Secure, Path=/, and no Domain attribute). Cookie values are not stored.`
         });
       }
       if (cookieFlags.invalidSecurePrefix) {
         findings.push({
           level: "warning",
-          title: "Ungültige __Secure-Cookie-Attribute",
-          detail: `${cookieFlags.invalidSecurePrefix} Cookie(s) mit __Secure- Präfix haben kein Secure-Attribut. Cookie-Werte werden nicht gespeichert.`
+          title: "Invalid __Secure- cookie attributes",
+          detail: `${cookieFlags.invalidSecurePrefix} cookie(s) with the __Secure- prefix do not have the Secure attribute. Cookie values are not stored.`
         });
       }
       if (isHttps && cookieFlags.missingSecure) {
         findings.push({
           level: "warning",
-          title: "Cookies ohne Secure-Attribut",
-          detail: `${cookieFlags.missingSecure} von ${cookieFlags.count} gesetzten Cookies haben kein Secure-Attribut. Für Sitzungscookies über HTTPS sollte es aktiviert sein.`
+          title: "Cookies without the Secure attribute",
+          detail: `${cookieFlags.missingSecure} of ${cookieFlags.count} cookies lack the Secure attribute. Enable it for session cookies served over HTTPS.`
         });
       }
       if (cookieFlags.missingHttpOnly) {
         findings.push({
           level: "info",
-          title: "Cookies ohne HttpOnly-Attribut",
-          detail: `${cookieFlags.missingHttpOnly} von ${cookieFlags.count} gesetzten Cookies sind für JavaScript zugänglich. Für Sitzungscookies HttpOnly prüfen.`
+          title: "Cookies without the HttpOnly attribute",
+          detail: `${cookieFlags.missingHttpOnly} of ${cookieFlags.count} cookies are accessible to JavaScript. Consider HttpOnly for session cookies.`
         });
       }
       if (cookieFlags.missingSameSite) {
         findings.push({
           level: "info",
-          title: "Cookies ohne explizites SameSite",
-          detail: `${cookieFlags.missingSameSite} von ${cookieFlags.count} gesetzten Cookies setzen SameSite nicht explizit. Für Sitzungscookies Lax oder Strict prüfen; Cross-Site-Flows benötigen ggf. None; Secure.`
+          title: "Cookies without an explicit SameSite attribute",
+          detail: `${cookieFlags.missingSameSite} of ${cookieFlags.count} cookies do not set SameSite explicitly. Consider Lax or Strict for session cookies; cross-site flows may require None; Secure.`
         });
       }
     }
@@ -324,15 +324,15 @@ window.CapybaraPosture = {
     if (/\b(?:nginx|apache|microsoft-iis|caddy|lighttpd)\/\d/i.test(header("server"))) {
       findings.push({
         level: "info",
-        title: "Detaillierter Server-Banner offengelegt",
-        detail: "Die Antwort verrät Produkt und Version. Banner-Reduktion erschwert passive Fingerprints, ersetzt aber keine Updates."
+        title: "Detailed server banner exposed",
+        detail: "The response reveals the product and version. Reducing banners can make passive fingerprinting harder, but does not replace updates."
       });
     }
     if (header("x-powered-by")) {
       findings.push({
         level: "info",
-        title: "X-Powered-By-Header offengelegt",
-        detail: `Der Response-Header verrät "${header("x-powered-by")}". Prüfe, ob die Technologieangabe für den Betrieb erforderlich ist; das Entfernen ersetzt keine Updates.`
+        title: "X-Powered-By header exposed",
+        detail: `The response header reveals "${header("x-powered-by")}". Consider whether this technology detail is needed; removing it does not replace updates.`
       });
     }
 

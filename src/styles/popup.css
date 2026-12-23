@@ -569,17 +569,17 @@ details ul {
   text-transform: uppercase;
 }
 
-.risk-kritisch {
+.risk-critical {
   color: #c62828;
   background: rgba(198, 40, 40, 0.12);
 }
 
-.risk-hoch {
+.risk-high {
   color: #b36a00;
   background: rgba(213, 155, 55, 0.14);
 }
 
-.risk-mittel {
+.risk-medium {
   color: #537da5;
   background: rgba(83, 125, 165, 0.12);
 }

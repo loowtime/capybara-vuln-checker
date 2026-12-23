@@ -51,7 +51,7 @@ test("reports unavailable MV3 scripting API instead of calling legacy tabs.execu
   };
   await assert.rejects(
     context.window.CapybaraDetection.inspectActivePage(1),
-    /Seitenanalyse-API nicht/
+    /page analysis API/
   );
 });
 
@@ -146,12 +146,12 @@ test("passively flags file and path inputs without sending requests", async () =
 
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const finding = result.security.find((item) =>
-    item.title === "Datei-/Pfad-Eingaben zur manuellen Prüfung erkannt"
+    item.title === "File or path inputs found for manual review"
   );
 
   assert(finding);
-  assert.match(finding.detail, /kein Nachweis für Path Traversal/);
-  assert.match(finding.detail, /keine Testwerte gesendet/);
+  assert.match(finding.detail, /does not prove path traversal/);
+  assert.match(finding.detail, /No test values were sent/);
 });
 
 test("audits third-party assets, frames, and form destinations without requests", async () => {
@@ -217,19 +217,19 @@ test("audits third-party assets, frames, and form destinations without requests"
 
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const thirdParty = result.security.find((finding) =>
-    finding.title === "Drittanbieter-Ressourcen erkannt"
+    finding.title === "Third-party resources detected"
   );
-  assert.match(thirdParty.detail, /3 externe Herkunft/);
-  assert.match(thirdParty.detail, /1 Skript\(e\), 1 Stylesheet\(s\) und 1 Frame\(s\)/);
+  assert.match(thirdParty.detail, /3 external origin/);
+  assert.match(thirdParty.detail, /1 script\(s\), 1 stylesheet\(s\), and 1 frame\(s\)/);
   assert.doesNotMatch(thirdParty.detail, /example\.test/);
   assert(result.security.some((finding) =>
-    finding.title === "Externe Skripte/Stylesheets ohne SRI"
+    finding.title === "External scripts or stylesheets without SRI"
   ));
   assert(result.security.some((finding) =>
-    finding.title === "Externe Frames ohne sandbox"
+    finding.title === "External frames without sandbox"
   ));
   assert(result.security.some((finding) =>
-    finding.title === "Formulare mit Cross-Origin-Ziel"
+    finding.title === "Forms with a cross-origin destination"
   ));
 
   assert.equal(result.thirdParties.length, 3);
@@ -294,11 +294,11 @@ test("detects sensitive form fields submitted with GET or to HTTP without readin
 
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const finding = result.security.find((item) =>
-    item.title === "Sensible Formulardaten mit unsicherem Übertragungsweg"
+    item.title === "Sensitive form data uses an insecure transport"
   );
   assert(finding);
-  assert.match(finding.detail, /1 verwendet GET und 1 sendet an HTTP/);
-  assert.match(finding.detail, /weder Feldwerte gelesen noch Anfragen gesendet/);
+  assert.match(finding.detail, /1 use GET and 1 submit to HTTP/);
+  assert.match(finding.detail, /No field values were read and no requests were sent/);
   assert.deepEqual(JSON.parse(JSON.stringify(finding.technicalEvidence)), {
     sensitiveFormCount: 2,
     sensitiveGetForms: 1,
@@ -384,9 +384,9 @@ test("excludes rejected CVEs returned by NVD", async () => {
 
   assert.deepEqual(Array.from(result.findings).map((finding) => finding.id), ["CVE-TEST-VALID"]);
   assert.deepEqual(Array.from(result.findings[0].attackHints), [
-    "Netzwerk-Vektor",
-    "Keine Privilegien erforderlich",
-    "Keine Nutzerinteraktion erforderlich"
+    "Network vector",
+    "No privileges required",
+    "No user interaction required"
   ]);
   assert.deepEqual(
     Array.from(result.findings[0].technicalEvidence.nvdExploitReferences),
@@ -425,7 +425,7 @@ test("renders only secure, labeled NVD exploit-reference links", () => {
   assert.equal(link.href, "https://example.org/poc");
   assert.equal(link.target, "_blank");
   assert.equal(link.rel, "noopener noreferrer");
-  assert.equal(link["aria-label"], "Exploit-Referenz bei example.org öffnen");
+  assert.equal(link["aria-label"], "Open exploit reference at example.org");
   assert.equal(
     context.window.CapybaraUI.createExploitReferenceNote(["http://example.org/poc"]),
     null
@@ -441,16 +441,16 @@ test("classifies root and privilege escalation as description hints, not confirm
     "The vulnerability has a root cause in request handling."
   );
 
-  assert(rootHints.includes("Root-/Admin-Zugriff im Advisory erwähnt"));
-  assert(rootHints.includes("Privilege-Eskalation im Advisory erwähnt"));
+  assert(rootHints.includes("Root or admin access mentioned in advisory"));
+  assert(rootHints.includes("Privilege escalation mentioned in advisory"));
   assert.deepEqual(Array.from(unrelatedHints), []);
   assert.deepEqual(
     Array.from(window.CapybaraNvd.getAttackHints("CVSS:4.0/AV:N/PR:N/UI:N/VC:H")),
-    ["Netzwerk-Vektor", "Keine Privilegien erforderlich", "Keine Nutzerinteraktion erforderlich"]
+    ["Network vector", "No privileges required", "No user interaction required"]
   );
   assert.deepEqual(
     Array.from(window.CapybaraNvd.getAttackHints("AV:N/AC:L/Au:N/C:P/I:P/A:P")),
-    ["Netzwerk-Vektor", "Keine Anmeldung erforderlich"]
+    ["Network vector", "No authentication required"]
   );
 });
 
@@ -503,7 +503,7 @@ test("does not query OSV for incomplete versions and reports HTTP errors", async
 
   await assert.rejects(
     window.CapybaraOsv.lookupPackage({ ...component, version: "4.17.20" }),
-    /OSV antwortet mit HTTP 503/
+    /OSV returned HTTP 503/
   );
 });
 
@@ -514,7 +514,7 @@ test("reports passive CORS policy inconsistencies", () => {
     "access-control-allow-credentials": ["true"]
   }, { count: 0 }, true);
 
-  assert(findings.some((finding) => finding.title === "CORS-Header-Kombination prüfen"));
+  assert(findings.some((finding) => finding.title === "Review the CORS header combination"));
 });
 
 test("flags incomplete CSP directives and invalid cookie prefixes", () => {
@@ -530,10 +530,10 @@ test("flags incomplete CSP directives and invalid cookie prefixes", () => {
     invalidSecurePrefix: 1
   }, true);
 
-  assert(findings.some((finding) => finding.title === "CSP beschränkt object-src nicht auf none"));
-  assert(findings.some((finding) => finding.title === "CSP ohne base-uri"));
-  assert(findings.some((finding) => finding.title === "Ungültige __Host-Cookie-Attribute"));
-  assert(findings.some((finding) => finding.title === "Ungültige __Secure-Cookie-Attribute"));
+  assert(findings.some((finding) => finding.title === "CSP does not restrict object-src to none"));
+  assert(findings.some((finding) => finding.title === "CSP has no base-uri"));
+  assert(findings.some((finding) => finding.title === "Invalid __Host- cookie attributes"));
+  assert(findings.some((finding) => finding.title === "Invalid __Secure- cookie attributes"));
 });
 
 test("audits CSP script exceptions, broad sources, and duplicate directives", () => {
@@ -545,14 +545,14 @@ test("audits CSP script exceptions, broad sources, and duplicate directives", ()
   }, { count: 0 }, true);
 
   const scriptExceptions = findings.find((finding) =>
-    finding.title === "CSP erlaubt unsichere Skript-Ausnahmen"
+    finding.title === "CSP allows unsafe script exceptions"
   );
   assert.equal(scriptExceptions, undefined);
   assert(findings.some((finding) =>
-    finding.title === "CSP-Skriptquellen sind weit gefasst"
+    finding.title === "CSP script sources are broad"
   ));
   const duplicate = findings.find((finding) =>
-    finding.title === "CSP enthält doppelte Direktiven"
+    finding.title === "CSP contains duplicate directives"
   );
   assert.deepEqual(JSON.parse(JSON.stringify(duplicate.technicalEvidence)), {
     duplicateDirectives: ["script-src"]
@@ -562,7 +562,7 @@ test("audits CSP script exceptions, broad sources, and duplicate directives", ()
     "content-security-policy": ["default-src 'self'; script-src 'unsafe-eval'"]
   }, { count: 0 }, true);
   assert(unsafe.some((finding) =>
-    finding.title === "CSP erlaubt unsichere Skript-Ausnahmen"
+    finding.title === "CSP allows unsafe script exceptions"
   ));
 });
 
@@ -575,20 +575,20 @@ test("validates HSTS semantics and preload prerequisites", () => {
   }, { count: 0 }, true);
 
   assert(findings.some((finding) =>
-    finding.title === "HSTS enthält doppelte Direktiven"
+    finding.title === "HSTS contains duplicate directives"
   ));
   assert(findings.some((finding) =>
-    finding.title === "HSTS max-age ist kürzer als sechs Monate"
+    finding.title === "HSTS max-age is shorter than six months"
   ));
   assert(findings.some((finding) =>
-    finding.title === "HSTS-Preload-Deklaration erfüllt nicht die üblichen Voraussetzungen"
+    finding.title === "HSTS preload declaration does not meet common requirements"
   ));
 
   const invalid = window.CapybaraPosture.assessResponse({
     "strict-transport-security": ["max-age=abc"]
   }, { count: 0 }, true);
   assert(invalid.some((finding) =>
-    finding.title === "HSTS max-age fehlt oder ist ungültig"
+    finding.title === "HSTS max-age is missing or invalid"
   ));
 });
 
@@ -600,10 +600,10 @@ test("checks effective Referrer-Policy and unrestricted sensitive Permissions-Po
   }, { count: 0 }, true);
 
   assert.equal(findings.some((finding) =>
-    finding.title === "Referrer-Policy gibt umfangreiche URL-Informationen frei"
+    finding.title === "Referrer-Policy exposes extensive URL information"
   ), false);
   const permissions = findings.find((finding) =>
-    finding.title === "Permissions-Policy gibt sensible Funktionen global frei"
+    finding.title === "Permissions-Policy globally allows sensitive features"
   );
   assert.deepEqual(
     JSON.parse(JSON.stringify(permissions.technicalEvidence.unrestrictedFeatures)),
@@ -615,7 +615,7 @@ test("checks effective Referrer-Policy and unrestricted sensitive Permissions-Po
     "permissions-policy": ["camera=()"]
   }, { count: 0 }, true);
   assert(weakReferrer.some((finding) =>
-    finding.title === "Referrer-Policy gibt umfangreiche URL-Informationen frei"
+    finding.title === "Referrer-Policy exposes extensive URL information"
   ));
 });
 
@@ -774,7 +774,7 @@ test("summarizes password-form safeguards without reading values or submitting f
 
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const finding = result.security.find((entry) =>
-    entry.title === "Passiver Loginformular-Audit"
+    entry.title === "Passive login form audit"
   );
   assert(finding);
   assert.equal(finding.technicalEvidence.passwordFormCount, 1);
@@ -824,12 +824,12 @@ test("scans the rendered DOM for exposed secrets without transmitting values", a
   };
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const secretFindings = result.security.filter((finding) =>
-    finding.title.startsWith("Offengelegtes Geheimnis")
+    finding.title.startsWith("Exposed secret:")
   );
   assert.equal(secretFindings.length, 2);
   const aws = secretFindings.find((finding) => finding.title.includes("AWS"));
   assert.equal(aws.level, "warning");
-  assert.deepEqual(Array.from(aws.technicalEvidence.maskedPreviews), ["AKIA… (Länge 20)"]);
+  assert.deepEqual(Array.from(aws.technicalEvidence.maskedPreviews), ["AKIA… (length 20)"]);
   const serialized = JSON.stringify(result);
   assert(!serialized.includes("AKIAIOSFODNN7EXAMPLE"));
   assert(!serialized.includes("xoxb-123456789012-abcdefghij"));
@@ -876,7 +876,7 @@ test("maps same-origin API and admin route hints without query data or requests"
 
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const finding = result.security.find((entry) =>
-    entry.title === "API- und Verwaltungsrouten im Seiten-DOM erkannt"
+    entry.title === "API and administration routes found in the page DOM"
   );
   assert(finding);
   assert.deepEqual(Array.from(finding.technicalEvidence.paths), [
@@ -931,7 +931,7 @@ test("triages JWT metadata locally without exporting token or claim values", asy
 
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const finding = result.security.find((entry) =>
-    entry.title === "JWT-Metadaten mit Prüfansätzen erkannt"
+    entry.title === "JWT metadata with review indicators detected"
   );
   assert(finding);
   assert.equal(finding.technicalEvidence.unsignedJwtCount, 1);
@@ -978,7 +978,7 @@ test("does not flag signed JWT metadata with a future expiry", async () => {
 
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   assert(!result.security.some((entry) =>
-    entry.title === "JWT-Metadaten mit Prüfansätzen erkannt"
+    entry.title === "JWT metadata with review indicators detected"
   ));
 });
 
@@ -1055,29 +1055,29 @@ test("flags passive client-side anti-patterns without reading stored values", as
   };
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const titles = result.security.map((finding) => finding.title);
-  assert(titles.includes("postMessage mit Wildcard-Ziel erkannt"));
-  assert(titles.includes("Möglicher DOM-XSS-Datenfluss im Inline-Skript"));
-  assert(titles.includes("postMessage-Handler ohne erkennbaren event.origin-Zugriff"));
-  assert(titles.includes("Inline-Skripte ohne Nonce"));
-  assert(titles.includes("Sensible Schlüsselnamen im clientseitigen Speicher"));
-  assert(titles.includes("Entwicklungs-/Debug-Build erkannt"));
-  assert(titles.includes("Source-Map-Hinweis im Seitenquelltext"));
+  assert(titles.includes("postMessage with a wildcard target detected"));
+  assert(titles.includes("Potential DOM XSS data flow in an inline script"));
+  assert(titles.includes("postMessage handler with no detected event.origin check"));
+  assert(titles.includes("Inline scripts without a nonce"));
+  assert(titles.includes("Sensitive key names in client-side storage"));
+  assert(titles.includes("Development or debug build detected"));
+  assert(titles.includes("Source map reference in page source"));
   const storageFinding = result.security.find((finding) =>
-    finding.title.includes("clientseitigen Speicher")
+    finding.title.includes("client-side storage")
   );
   assert.deepEqual(Array.from(storageFinding.technicalEvidence.keyNames), ["localStorage: authToken"]);
   const domXssFinding = result.security.find((finding) =>
-    finding.title === "Möglicher DOM-XSS-Datenfluss im Inline-Skript"
+    finding.title === "Potential DOM XSS data flow in an inline script"
   );
   assert.deepEqual(Array.from(domXssFinding.technicalEvidence.sourceIndicators), [
-    "URL-Daten",
-    "Message-Daten"
+    "URL data",
+    "message data"
   ]);
   assert.deepEqual(Array.from(domXssFinding.technicalEvidence.sinkIndicators), [
     "innerHTML/outerHTML"
   ]);
   const messageFinding = result.security.find((finding) =>
-    finding.title === "postMessage-Handler ohne erkennbaren event.origin-Zugriff"
+    finding.title === "postMessage handler with no detected event.origin check"
   );
   assert.equal(messageFinding.technicalEvidence.inlineScriptCount, 1);
   assert(!JSON.stringify(result).includes("value-never-read"));
@@ -1112,7 +1112,7 @@ test("lists sensitive IndexedDB names without reading database contents", async 
   };
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const finding = result.security.find((entry) =>
-    entry.title === "Sensible IndexedDB-Datenbanknamen"
+    entry.title === "Sensitive IndexedDB database names"
   );
   assert(finding);
   assert.deepEqual(Array.from(finding.technicalEvidence.databaseNames), ["auth-tokens", "jwt-cache"]);

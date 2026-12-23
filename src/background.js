@@ -120,7 +120,7 @@ function captureServerHeader(tabId, origin, captureTls = false) {
       if (!isSecureResponse) {
         finishWithTls({ state: "insecure" });
       } else if (!captureTls) {
-        finishWithTls(null, "TLS-Metadaten wurden nicht angefordert oder die Berechtigung fehlt.");
+        finishWithTls(null, "TLS metadata was not requested or the permission is missing.");
       } else {
         try {
           Promise.resolve(browser.webRequest.getSecurityInfo(details.requestId))
@@ -128,7 +128,7 @@ function captureServerHeader(tabId, origin, captureTls = false) {
               const tls = globalThis.CapybaraTls.sanitizeSecurityInfo(securityInfo);
               finishWithTls(
                 tls,
-                tls ? null : "Firefox hat keine TLS-Metadaten für die Verbindung geliefert."
+                tls ? null : "Firefox did not provide TLS metadata for this connection."
               );
             })
             .catch((error) => finishWithTls(null, error.message));
@@ -144,17 +144,17 @@ function captureServerHeader(tabId, origin, captureTls = false) {
       try {
         if (new URL(changeInfo.url).hostname !== target.hostname) {
           finish(
-            new Error("Die Website hat auf einen anderen Host umgeleitet. Öffne das Ziel und starte die Prüfung erneut.")
+            new Error("The website redirected to a different host. Open the destination and start the scan again.")
           );
         }
       } catch {
-        finish(new Error("Firefox konnte die Website nach dem Neuladen nicht öffnen."));
+        finish(new Error("Firefox could not open the website after reloading."));
       }
     };
 
     const onRequestError = (details) => {
       if (details.tabId === tabId && details.frameId === 0) {
-        finish(new Error(`Firefox konnte die Website nicht laden (${details.error}).`));
+        finish(new Error(`Firefox could not load the website (${details.error}).`));
       }
     };
 
@@ -178,7 +178,7 @@ function captureServerHeader(tabId, origin, captureTls = false) {
       browser.tabs.onUpdated.addListener(onTabUpdated);
       watchingTab = true;
       timer = setTimeout(
-        () => finish(new Error("Nach dem Neuladen wurde kein Server-Header empfangen.")),
+        () => finish(new Error("No server header was received after reloading.")),
         15000
       );
       browser.tabs.reload(tabId).catch((error) => finish(error));
@@ -191,13 +191,13 @@ function captureServerHeader(tabId, origin, captureTls = false) {
 browser.runtime.onMessage.addListener(async (message, sender) => {
   if (message?.type !== "scan-server-header") return undefined;
   if (sender.id !== browser.runtime.id || !Number.isInteger(message.tabId)) {
-    throw new Error("Ungültige Anfrage für die Server-Prüfung.");
+    throw new Error("Invalid request for the server scan.");
   }
 
   const tab = await browser.tabs.get(message.tabId);
   const currentUrl = new URL(tab.url);
   if (!["http:", "https:"].includes(currentUrl.protocol) || currentUrl.origin !== message.origin) {
-    throw new Error("Die aktive Website hat sich geändert. Bitte starte die Prüfung erneut.");
+    throw new Error("The active website changed. Start the scan again.");
   }
 
   const captureTls = message.captureTls === true &&
