@@ -5,8 +5,15 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync("src/popup/scripts/active-verification.js", "utf8");
 
-function loadVerification(fetcher) {
-  const context = vm.createContext({ window: {}, URL, TextDecoder, fetch: fetcher });
+function loadVerification(fetcher, globals = {}) {
+  const context = vm.createContext({
+    window: {},
+    URL,
+    TextDecoder,
+    fetch: fetcher,
+    setTimeout,
+    ...globals
+  });
   vm.runInContext(source, context, { filename: "active-verification.js" });
   return context.window.CapybaraActiveVerification;
 }
@@ -176,4 +183,183 @@ test("enforces the request budget and refuses non-origin scopes before network a
     }),
     /bestätigten HTTP-\/HTTPS-Origin/
   );
+});
+
+test("crawls only bounded same-origin HTML links without queries, credentials, or form submission", async () => {
+  const requests = [];
+  const documents = {
+    home: {
+      anchors: [
+        "/api/v1",
+        "/api/v1?token=must-not-leak",
+        "/private",
+        "/logout",
+        "https://external.example.test/private",
+        "/backup.pdf"
+      ],
+      loginForms: 1
+    },
+    api: { anchors: ["/api/v1/users"] },
+    users: { anchors: ["/api/v1/users/42"] }
+  };
+  class FakeDOMParser {
+    parseFromString(markup) {
+      const page = documents[markup] ?? { anchors: [], loginForms: 0 };
+      return {
+        querySelectorAll(selector) {
+          if (selector === "a[href]") {
+            return page.anchors.map((href) => ({
+              getAttribute: (name) => name === "href" ? href : null
+            }));
+          }
+          if (selector === "form") {
+            return Array.from({ length: page.loginForms }, () => ({
+              querySelector: (query) => query === 'input[type="password"]' ? {} : null
+            }));
+          }
+          return [];
+        }
+      };
+    }
+  }
+  const verification = loadVerification(async (url, options) => {
+    const target = new URL(url);
+    requests.push({ url: target.href, options });
+    if (target.pathname === "/") return response(200, "text/html", "home");
+    if (target.pathname === "/api/v1") return response(200, "text/html", "api");
+    if (target.pathname === "/api/v1/users") return response(200, "text/html", "users");
+    if (target.pathname === "/robots.txt") {
+      return response(200, "text/plain", "User-agent: *\nDisallow: /private");
+    }
+    if (target.pathname.startsWith("/.well-known/")) {
+      return response(404);
+    }
+    return response(404);
+  }, { DOMParser: FakeDOMParser });
+
+  const result = await verification.run(
+    "https://site.example.test",
+    [],
+    undefined,
+    { crawl: true }
+  );
+  const crawlFinding = result.findings.find((finding) =>
+    finding.title === "Begrenzter Same-Origin-Crawl abgeschlossen"
+  );
+
+  assert(crawlFinding);
+  assert.equal(result.crawlPages, 3);
+  assert.equal(result.maxCrawlPages, 10);
+  assert.equal(result.maxRequests, 20);
+  assert.equal(crawlFinding.technicalEvidence.loginFormsFound, 1);
+  assert.equal(crawlFinding.technicalEvidence.skippedQueryLinks, 1);
+  assert.equal(crawlFinding.technicalEvidence.skippedRobotsPaths, 1);
+  assert.equal(crawlFinding.technicalEvidence.skippedUnsafePaths, 1);
+  assert.equal(crawlFinding.technicalEvidence.skippedNonHtmlLinks, 1);
+  assert.equal(crawlFinding.technicalEvidence.truncated, true);
+  assert.equal(crawlFinding.technicalEvidence.formsSubmitted, false);
+  assert.equal(crawlFinding.technicalEvidence.payloadsSent, false);
+  assert.deepEqual(
+    Array.from(crawlFinding.technicalEvidence.visitedPaths),
+    ["/", "/api/v1", "/api/v1/users"]
+  );
+  const crawlRequests = requests.filter(({ url }) =>
+    ["/", "/api/v1", "/api/v1/users"].includes(new URL(url).pathname)
+  );
+  assert.equal(crawlRequests.length, 3);
+  assert(requests.every(({ url, options }) =>
+    new URL(url).origin === "https://site.example.test" &&
+    !url.includes("must-not-leak") &&
+    options.credentials === "omit" &&
+    options.redirect === "manual" &&
+    options.body === undefined
+  ));
+  assert(!requests.some(({ url }) =>
+    /logout|private|backup\.pdf|external\.example/.test(url)
+  ));
+});
+
+test("caps the crawl at ten pages and the combined opt-in checks at twenty requests", async () => {
+  const requests = [];
+  const documents = {
+    home: {
+      anchors: Array.from({ length: 20 }, (_, index) => `/api/v1/item-${index}`)
+    }
+  };
+  class FakeDOMParser {
+    parseFromString(markup) {
+      return {
+        querySelectorAll(selector) {
+          if (selector === "a[href]") {
+            return (documents[markup]?.anchors ?? []).map((href) => ({
+              getAttribute: () => href
+            }));
+          }
+          return [];
+        }
+      };
+    }
+  }
+  const verification = loadVerification(async (url, options) => {
+    const target = new URL(url);
+    requests.push({ url: target.href, options });
+    if (target.pathname === "/.well-known/security.txt" || target.pathname === "/robots.txt") {
+      return response(404);
+    }
+    if (target.pathname.startsWith("/.env") ||
+        target.pathname.startsWith("/.git/") ||
+        target.pathname.startsWith("/backup.zip") ||
+        target.pathname.startsWith("/swagger.json") ||
+        target.pathname.startsWith("/openapi.json")) {
+      return response(options.method === "HEAD" ? 405 : 404);
+    }
+    if (target.pathname === "/") return response(200, "text/html", "home");
+    return response(200, "text/html", "empty");
+  }, { DOMParser: FakeDOMParser });
+
+  const result = await verification.run(
+    "https://site.example.test",
+    [],
+    undefined,
+    { crawl: true }
+  );
+  const crawlFinding = result.findings.find((finding) =>
+    finding.title === "Begrenzter Same-Origin-Crawl abgeschlossen"
+  );
+
+  assert.equal(result.requests, 20);
+  assert.equal(requests.length, 20);
+  assert.equal(result.maxRequests, 20);
+  assert.equal(result.crawlPages, 10);
+  assert.equal(crawlFinding.technicalEvidence.truncated, true);
+  assert(requests.every(({ options }) =>
+    options.credentials === "omit" && options.redirect === "manual"
+  ));
+});
+
+test("limits each crawled HTML response to 128 KiB", async () => {
+  let rootResponse;
+  class EmptyDOMParser {
+    parseFromString() {
+      return { querySelectorAll: () => [] };
+    }
+  }
+  const verification = loadVerification(async (url) => {
+    const target = new URL(url);
+    if (target.pathname === "/") {
+      rootResponse = response(200, "text/html", "x".repeat(256 * 1024));
+      return rootResponse;
+    }
+    return response(404);
+  }, { DOMParser: EmptyDOMParser });
+
+  const result = await verification.run(
+    "https://site.example.test",
+    [],
+    undefined,
+    { crawl: true }
+  );
+
+  assert.equal(result.crawlPages, 1);
+  assert(rootResponse.readBytes <= 128 * 1024);
 });

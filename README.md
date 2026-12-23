@@ -15,8 +15,8 @@ Die CVE-/Versionsangaben im Screenshot sind Beispieldaten.
 
 - **Passiv**: ausgewählte Response-Header der Hauptseite, bereits geladene
   DOM-Ressourcen und (optional) TLS-Metadaten des ohnehin laufenden Requests.
-  Kein Crawling, keine Payloads, keine Login-Tests, keine Ports und keine
-  Exploit-Ausführung.
+  Ohne gesondertes Opt-in kein Crawling und keine zusätzlichen Website-
+  Anfragen. Keine Payloads, Login-Versuche, Ports oder Exploit-Ausführung.
 - **Technologieerkennung** aus Server-Bannern, Generator-Meta und Asset-URLs:
   nginx, Apache, IIS, Tomcat, PHP, OpenSSL, Node.js, Caddy, Lighttpd,
   OpenResty, LiteSpeed, Varnish, Envoy, Traefik, Gunicorn, uWSGI, Jetty,
@@ -42,28 +42,44 @@ Die CVE-/Versionsangaben im Screenshot sind Beispieldaten.
   Subresource-Integrity, Frames ohne sandbox, Mixed Content, Passwortformulare,
   sensible Felder per GET oder HTTP-Ziel, Hinweise auf Datei-/Pfad-Eingaben,
   mögliche DOM-XSS-Quelle/Sink-Muster und message-Handler ohne erkennbaren
-  Zugriff auf `event.origin`. Diese Muster sind manuelle Prüfhilfen, keine
-  Exploit-Nachweise.
+  Zugriff auf `event.origin`. Erkannte Same-Origin-API-, Auth- und
+  Verwaltungsrouten aus bereits gerenderten Links, Formularen und Ressourcen
+  werden als Recon-Hinweise ausgegeben; Query-/Fragmentdaten und dynamische
+  Pfadsegmente werden nicht übernommen. Diese Muster sind manuelle Prüfhilfen,
+  keine Exploit-Nachweise. Passwortformulare werden passiv nach Methode,
+  HTTPS-Ziel, Passwort-Autocomplete und CSRF-ähnlichen Hidden-Fieldnamen
+  zusammengefasst; Feldwerte werden nicht gelesen und Formulare nicht gesendet.
 - **Geheimnis-Scan**: passiver Musterabgleich im gerenderten DOM auf AWS-,
   Google-, Stripe-Live-, GitHub-, SendGrid- und Slack-Token, Bearer-Token und
   JWTs. Nur Typ, Anzahl und maskierte Vorschau (`AKIA…`); der vollständige Wert
-  verlässt die Seite nie.
+  verlässt die Seite nie. Bei JWTs werden ausgewählte Metadaten lokal auf
+  `alg=none`, fehlende oder abgelaufene `exp`-Claims geprüft. Claims und
+  Signaturen werden nicht verifiziert; Token- und Claim-Werte werden nicht
+  exportiert.
 - **Clientseitige Anti-Patterns**: postMessage-Aufrufe mit Wildcard-Ziel,
   Inline-Skripte ohne Nonce, sensible Schlüsselnamen in localStorage/
   sessionStorage (nur Namen, nie Werte), Development-/Debug-Builds und
   Source-Map-Hinweise im gerenderten Quelltext.
-- **Opt-in Low-Impact-HTTP-Prüfung**: nach ausdrücklicher Zustimmung maximal
-  10 HEAD-/GET-Anfragen ausschließlich an denselben Origin. Geprüft werden
+- **Opt-in Low-Impact-Prüfung**: vor jedem Scan muss die Berechtigung für den
+  angezeigten Origin erneut bestätigt werden. Bei zusätzlichem Opt-in erfolgen
+  maximal 10 feste HEAD-/GET-Prüfungen sowie ein anonymer Same-Origin-Crawl
+  mit maximal 10 HTML-Seiten und Tiefe 2, insgesamt höchstens 20 Anfragen.
+  Der Crawl liest pro Seite höchstens 128 KiB HTML; Query-Links, bekannte
+  aktionsartige Pfade und Nicht-HTML-Dateien werden ausgelassen. Seiteninhalte
+  werden nur lokal für Link- und Loginformular-Metadaten verarbeitet; das HTML
+  wird weder gespeichert noch exportiert. Zusätzlich geprüft werden
   `security.txt`, `robots.txt` (begrenzte `Disallow`- und gleich-origin
   Sitemap-Hinweise), feste Pfade für `.env`, `.git/HEAD`, `backup.zip`,
   `swagger.json` und `openapi.json` sowie gleich-origin Source-Maps.
-  Redirects werden nicht verfolgt, Credentials nicht gesendet und sensible
-  Antwortinhalte nicht gelesen. `security.txt` und `robots.txt` werden zur
-  Auswertung auf jeweils maximal 4 KiB begrenzt. Aus `robots.txt` gefundene
-  Pfade werden nicht weiter abgerufen; Sitemap-URLs werden nicht verfolgt.
-  Nicht gleich-origin-konforme und URL-authentifizierte Source-Maps werden
-  übersprungen. Treffer sind Kandidaten zur manuellen Verifikation, keine
-  bestätigten Schwachstellen.
+  Redirects werden nicht verfolgt, Cookies/Credentials nicht gesendet,
+  Formulare nicht abgesendet und Payloads nicht verwendet. `security.txt` und
+  `robots.txt` werden zur Auswertung auf jeweils maximal 4 KiB begrenzt. Aus
+  `robots.txt` gefundene Pfade werden nicht weiter abgerufen; Sitemap-URLs
+  werden nicht verfolgt. Nicht gleich-origin-konforme und
+  URL-authentifizierte Source-Maps werden übersprungen. Treffer sind Kandidaten
+  zur manuellen Verifikation, keine bestätigten Schwachstellen. Auch GET kann
+  auf fehlkonfigurierten Anwendungen Nebenwirkungen auslösen; nur auf
+  freigegebenen Systemen ausführen.
 - **Berichte & Verlauf**: JSON-/CSV-Export, Druck/PDF über den Browser,
   lokaler Verlauf (30 Snapshots pro Ursprung, nicht synchronisiert, löschbar),
   lokale Filter sowie ein Coverage-Bericht, der pro Lauf dokumentiert, welche
@@ -93,8 +109,9 @@ direkt über `manifest.json` und `src/popup.html`.
 3. Wähle die Datei `manifest.json` aus diesem Verzeichnis.
 4. Öffne eine eigene oder ausdrücklich autorisierte Website und klicke auf das
    Capybara-Symbol.
-5. Bestätige im Popup, dass du zur Prüfung berechtigt bist, und starte den
-   Scan. Beim ersten Scan fragt Firefox optional nach Host-Zugriff, der
+5. Bestätige für den angezeigten Origin erneut, dass du zur Prüfung berechtigt
+   bist, und starte den Scan. Die Bestätigung gilt nur für diesen Scan. Beim
+   ersten Scan fragt Firefox optional nach Host-Zugriff, der
    „Scripting“-Berechtigung für die passive DOM-Analyse und bei HTTPS nach
    den TLS-Metadaten. Die Seite wird zur Header-Erfassung einmal neu geladen.
 
@@ -106,12 +123,16 @@ entfernt und erneut geladen werden.
 - Alles sind **Hinweise, kein Beweis**: ein NVD-CPE-Treffer zeigt nicht, dass
   das System verwundbar ist; ein leerer Befund beweist keine Sicherheit.
   CVSS bewertet die Schwachstelle allgemein, nicht die Website-Konfiguration.
-  Ohne die Opt-in-Checkbox werden keine zusätzlichen Prüfpfad-Anfragen an die
-  Website gesendet.
+  Ohne die erneute Berechtigungsbestätigung und die separate Opt-in-Checkbox
+  werden keine zusätzlichen Prüfpfad- oder Crawl-Anfragen an die Website
+  gesendet.
 - Übertragen werden nur: das CPE an die NVD, Paketname/Ökosystem/Version an
   OSV und CVE-IDs an KEV/EPSS. Keine Website-URL, kein Hostname, keine
-  Cookie- oder Formularwerte. NVD-Anfragen laufen nacheinander mit 6,2 s
-  Abstand; NVD kann drosseln oder vorübergehend nicht erreichbar sein.
+  Cookie-, Formular- oder JWT-Claim-Werte. Passive Routen- und JWT-Metadaten-
+  Hinweise werden lokal ermittelt; Routen sind gleich-origin, Query/Fragmente
+  werden ausgelassen und dynamische Pfadsegmente redigiert. NVD-Anfragen laufen
+  nacheinander mit 6,2 s Abstand; NVD kann drosseln oder vorübergehend nicht
+  erreichbar sein.
 - Versionsangaben aus Bannern, Asset-URLs (`ver`-Parameter) und SBOMs sind
   ausdrücklich unbestätigt. Bei Distributionspaketen (Debian, Ubuntu …) können
   Fixes zurückportiert sein; der Upstream-Vergleich löst dann falsche Alarme
@@ -129,10 +150,13 @@ entfernt und erneut geladen werden.
   und der Host-Zugriff für die Opt-in-HTTP-Prüfung sind optionale Berechtigungen,
   die erst beim Scan-Start angefragt werden.
 
-Die aktive HTTP-Prüfung läuft nur nach separater Zustimmung und ausschließlich
-am bestätigten Seiten-Origin. Ohne diese Option werden keine zusätzlichen
-Prüfpfad-Anfragen an die Website gesendet. Der normale Scan lädt die Seite zur
-passiven Header-Erfassung einmal neu.
+Die aktive HTTP-Prüfung läuft nur nach erneuter Bestätigung für den angezeigten
+Origin und zusätzlichem Opt-in. Das Opt-in wird nach jedem Scan zurückgesetzt.
+Alle Anfragen bleiben am bestätigten Origin; der Crawl sendet keine Cookies,
+folgt keinen Redirects und übermittelt keine Formulare. Ohne diese Optionen
+werden keine zusätzlichen Prüfpfad- oder Crawl-Anfragen an die Website
+gesendet. Der normale Scan lädt die Seite zur passiven Header-Erfassung einmal
+neu.
 
 ## Entwicklung und Tests
 

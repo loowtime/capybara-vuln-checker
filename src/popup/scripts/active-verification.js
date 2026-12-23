@@ -1,6 +1,20 @@
 window.CapybaraActiveVerification = (() => {
   const MAX_REQUESTS = 10;
+  const MAX_CRAWL_PAGES = 10;
+  const MAX_CRAWL_DEPTH = 2;
+  const MAX_TOTAL_REQUESTS = MAX_REQUESTS + MAX_CRAWL_PAGES;
+  const MAX_CRAWL_PAGE_BYTES = 128 * 1024;
+  const CRAWL_DELAY_MS = 250;
   const MAX_SECURITY_TXT_BYTES = 4096;
+  const UNSAFE_CRAWL_PATH = /(?:^|\/)(?:logout|logoff|signout|delete|remove|destroy|unsubscribe|purchase|checkout|payment|submit|reset|confirm|send|transfer)(?:\/|$)/i;
+  const NON_HTML_EXTENSION = /\.(?:7z|apk|avi|css|csv|docx?|eot|gif|gz|ico|jpe?g|js|json|map|mp[34]|pdf|png|pptx?|rar|svg|tar|txt|webp|woff2?|xlsx?|xml|ya?ml|zip)$/i;
+  const SAFE_PATH_SEGMENTS = new Set([
+    "api", "graphql", "oauth", "auth", "login", "admin", "manage", "internal",
+    "debug", "actuator", "swagger", "openapi", "doc", "docs", "users", "user",
+    "accounts", "account", "sessions", "session", "health", "status", "config",
+    "metrics", "search", "products", "product", "about", "contact", "support",
+    "help", "blog", "news", "services", "service", "security"
+  ]);
   const SOURCE_MAP_CONTENT_TYPES = [
     "application/json",
     "application/octet-stream",
@@ -73,6 +87,14 @@ window.CapybaraActiveVerification = (() => {
       (response.status >= 300 && response.status < 400);
   }
 
+  function isDisallowedByRobots(pathname, disallowedPaths) {
+    return [...disallowedPaths].some((path) => {
+      const wildcard = path.search(/[*$]/);
+      const prefix = wildcard < 0 ? path : path.slice(0, wildcard);
+      return Boolean(prefix) && pathname.startsWith(prefix);
+    });
+  }
+
   async function readTextPrefix(response, maxBytes) {
     const reader = response.body?.getReader?.();
     if (!reader) {
@@ -105,7 +127,7 @@ window.CapybaraActiveVerification = (() => {
     return new TextDecoder().decode(bytes);
   }
 
-  async function run(origin, sourceMapHints = [], fetcher = fetch) {
+  async function run(origin, sourceMapHints = [], fetcher = fetch, options = {}) {
     const base = new URL(origin);
     if (
       !["http:", "https:"].includes(base.protocol) ||
@@ -117,18 +139,36 @@ window.CapybaraActiveVerification = (() => {
       throw new Error("Für die aktive Prüfung ist keine Fetch-Funktion verfügbar.");
     }
 
+    const crawlEnabled = options?.crawl === true;
     const findings = [];
     let requests = 0;
+    let fixedRequests = 0;
+    let crawlRequests = 0;
     let failedRequests = 0;
     let skippedUnsafeSourceMaps = 0;
+    let crawlParseFailures = 0;
+    const crawlerDisallowedPaths = new Set();
 
-    const request = async (url, method) => {
-      if (requests >= MAX_REQUESTS) return null;
+    const request = async (url, method, purpose = "fixed") => {
+      const purposeLimitReached = purpose === "crawl"
+        ? crawlRequests >= MAX_CRAWL_PAGES
+        : fixedRequests >= MAX_REQUESTS;
+      if (requests >= MAX_TOTAL_REQUESTS || purposeLimitReached) return null;
+      if (!["HEAD", "GET"].includes(method)) {
+        throw new Error("Aktive Prüfungen erlauben ausschließlich HEAD und GET.");
+      }
       const target = new URL(url);
-      if (target.origin !== base.origin) {
+      if (
+        !["http:", "https:"].includes(target.protocol) ||
+        target.origin !== base.origin ||
+        target.username ||
+        target.password
+      ) {
         throw new Error("Aktive Prüfung außerhalb des bestätigten Origins verweigert.");
       }
       requests += 1;
+      if (purpose === "crawl") crawlRequests += 1;
+      else fixedRequests += 1;
       try {
         return await fetcher(target.href, {
           method,
@@ -205,8 +245,10 @@ window.CapybaraActiveVerification = (() => {
             if (!value.startsWith("/") || value.startsWith("//")) continue;
             try {
               const target = new URL(value, base);
-              if (target.origin === base.origin && target.pathname !== "/") {
-                disallowedPaths.add(target.pathname.slice(0, 160));
+              if (target.origin === base.origin) {
+                const path = target.pathname.slice(0, 160);
+                crawlerDisallowedPaths.add(path);
+                if (path !== "/") disallowedPaths.add(path);
               }
             } catch {
               continue;
@@ -257,11 +299,15 @@ window.CapybaraActiveVerification = (() => {
     }
 
     for (const endpoint of SENSITIVE_PATHS) {
-      if (requests >= MAX_REQUESTS) break;
+      if (fixedRequests >= MAX_REQUESTS) break;
       let method = "HEAD";
       try {
         let response = await request(new URL(endpoint.path, base).href, method);
-        if (response && [405, 501].includes(response.status) && requests < MAX_REQUESTS) {
+        if (
+          response &&
+          [405, 501].includes(response.status) &&
+          fixedRequests < MAX_REQUESTS
+        ) {
           method = "GET";
           response = await request(new URL(endpoint.path, base).href, method);
           await response?.body?.cancel();
@@ -305,7 +351,7 @@ window.CapybaraActiveVerification = (() => {
 
     const checkedSourceMaps = new Set();
     for (const hint of (Array.isArray(sourceMapHints) ? sourceMapHints : []).slice(0, 20)) {
-      if (requests >= MAX_REQUESTS) break;
+      if (fixedRequests >= MAX_REQUESTS) break;
       if (typeof hint !== "string") continue;
       let mapUrl;
       try {
@@ -330,7 +376,11 @@ window.CapybaraActiveVerification = (() => {
       let method = "HEAD";
       try {
         let response = await request(mapUrl.href, method);
-        if (response && [405, 501].includes(response.status) && requests < MAX_REQUESTS) {
+        if (
+          response &&
+          [405, 501].includes(response.status) &&
+          fixedRequests < MAX_REQUESTS
+        ) {
           method = "GET";
           response = await request(mapUrl.href, method);
           await response?.body?.cancel();
@@ -379,14 +429,191 @@ window.CapybaraActiveVerification = (() => {
       }
     }
 
+    let crawlPages = 0;
+    let maxCrawlPages = 0;
+    if (crawlEnabled) {
+      maxCrawlPages = MAX_CRAWL_PAGES;
+      const crawlRoot = new URL("/", base);
+      const rootDisallowed = isDisallowedByRobots(
+        crawlRoot.pathname,
+        crawlerDisallowedPaths
+      );
+      const crawlQueue = rootDisallowed
+        ? []
+        : [{ url: crawlRoot.href, depth: 0 }];
+      const queuedUrls = new Set(crawlQueue.map(({ url }) => url));
+      const visitedUrls = new Set();
+      const visitedPaths = new Set();
+      let discoveredLinks = 0;
+      let skippedQueryLinks = 0;
+      let skippedUnsafePaths = 0;
+      let skippedRobotsPaths = rootDisallowed ? 1 : 0;
+      let skippedNonHtmlLinks = 0;
+      let redirectsNotFollowed = 0;
+      let loginFormsFound = 0;
+      let crawlRequestFailures = 0;
+      let parseFailures = 0;
+      let depthLimitReached = false;
+      const parser = typeof DOMParser === "undefined" ? null : new DOMParser();
+
+      while (
+        crawlQueue.length &&
+        crawlRequests < MAX_CRAWL_PAGES &&
+        requests < MAX_TOTAL_REQUESTS
+      ) {
+        const { url: pageUrl, depth } = crawlQueue.shift();
+        if (visitedUrls.has(pageUrl)) continue;
+        visitedUrls.add(pageUrl);
+        if (crawlRequests) {
+          await new Promise((resolve) => setTimeout(resolve, CRAWL_DELAY_MS));
+        }
+
+        let response;
+        try {
+          response = await request(pageUrl, "GET", "crawl");
+        } catch {
+          crawlRequestFailures += 1;
+          continue;
+        }
+        if (!response) break;
+        if (redirectWasNotFollowed(response)) {
+          redirectsNotFollowed += 1;
+          await response.body?.cancel();
+          continue;
+        }
+        if (response.status < 200 || response.status >= 300) {
+          await response.body?.cancel();
+          continue;
+        }
+        if (!["text/html", "application/xhtml+xml"].includes(contentType(response))) {
+          skippedNonHtmlLinks += 1;
+          await response.body?.cancel();
+          continue;
+        }
+        if (!parser) {
+          parseFailures += 1;
+          crawlParseFailures += 1;
+          await response.body?.cancel();
+          continue;
+        }
+
+        let page;
+        try {
+          const html = await readTextPrefix(response, MAX_CRAWL_PAGE_BYTES);
+          page = parser.parseFromString(html, "text/html");
+        } catch {
+          parseFailures += 1;
+          crawlParseFailures += 1;
+          continue;
+        }
+        crawlPages += 1;
+        const currentUrl = new URL(pageUrl);
+        visitedPaths.add(redactedPath(currentUrl.pathname));
+
+        for (const form of Array.from(page.querySelectorAll("form")).slice(0, 100)) {
+          if (form.querySelector('input[type="password"]')) loginFormsFound += 1;
+        }
+
+        const anchors = Array.from(page.querySelectorAll("a[href]")).slice(0, 100);
+        discoveredLinks += anchors.length;
+        if (depth >= MAX_CRAWL_DEPTH) {
+          depthLimitReached ||= anchors.length > 0;
+          continue;
+        }
+        for (const anchor of anchors) {
+          const href = anchor.getAttribute("href");
+          if (typeof href !== "string" || !href.trim()) continue;
+          let target;
+          try {
+            target = new URL(href, currentUrl);
+          } catch {
+            continue;
+          }
+          if (
+            !["http:", "https:"].includes(target.protocol) ||
+            target.origin !== base.origin ||
+            target.username ||
+            target.password
+          ) {
+            continue;
+          }
+          if (target.search) {
+            skippedQueryLinks += 1;
+            continue;
+          }
+          target.hash = "";
+          if (isDisallowedByRobots(target.pathname, crawlerDisallowedPaths)) {
+            skippedRobotsPaths += 1;
+            continue;
+          }
+          if (UNSAFE_CRAWL_PATH.test(target.pathname)) {
+            skippedUnsafePaths += 1;
+            continue;
+          }
+          if (NON_HTML_EXTENSION.test(target.pathname)) {
+            skippedNonHtmlLinks += 1;
+            continue;
+          }
+          if (!queuedUrls.has(target.href) && !visitedUrls.has(target.href)) {
+            crawlQueue.push({ url: target.href, depth: depth + 1 });
+            queuedUrls.add(target.href);
+          }
+        }
+      }
+
+      if (crawlEnabled) {
+        const truncated = (
+          crawlQueue.length > 0 &&
+          (crawlRequests >= MAX_CRAWL_PAGES || requests >= MAX_TOTAL_REQUESTS)
+        ) || depthLimitReached;
+        findings.push(finding(
+          "info",
+          "Begrenzter Same-Origin-Crawl abgeschlossen",
+          `${crawlPages} HTML-Seite(n) gelesen, höchstens ${MAX_CRAWL_PAGES} angefragt, maximale Tiefe ${MAX_CRAWL_DEPTH}. ${crawlRequestFailures} Crawl-Anfrage(n) schlugen fehl, ${parseFailures} HTML-Seite(n) konnten nicht ausgewertet werden; Query-Links, robots.txt-Pfade und aktionsartige Pfade wurden ausgelassen.${truncated ? " Der Crawl wurde durch ein festes Limit begrenzt." : ""} Es wurden nur GET-Anfragen ohne Cookies/Credentials gesendet; Redirects wurden nicht verfolgt, Formulare und Payloads nicht übermittelt. Loginformulare wurden nur erkannt.`,
+          "Anonymer HTML-Link-Crawl",
+          null,
+          null,
+          {
+            visitedPaths: [...visitedPaths].sort(),
+            discoveredLinks,
+            skippedQueryLinks,
+            skippedRobotsPaths,
+            skippedUnsafePaths,
+            skippedNonHtmlLinks,
+            redirectsNotFollowed,
+            loginFormsFound,
+            crawlRequestFailures,
+            parseFailures,
+            maxDepth: MAX_CRAWL_DEPTH,
+            truncated,
+            credentialsSent: false,
+            formsSubmitted: false,
+            payloadsSent: false
+          }
+        ));
+      }
+    }
+
     return {
       findings,
       requests,
       failedRequests,
       skippedUnsafeSourceMaps,
-      maxRequests: MAX_REQUESTS
+      crawlParseFailures,
+      maxRequests: crawlEnabled ? MAX_TOTAL_REQUESTS : MAX_REQUESTS,
+      crawlPages,
+      maxCrawlPages
     };
   }
 
-  return { run, MAX_REQUESTS };
+  function redactedPath(pathname) {
+    return `/${pathname.split("/").filter(Boolean).map((segment) => {
+      const normalized = segment.toLowerCase();
+      return SAFE_PATH_SEGMENTS.has(normalized) || /^v\d+$/.test(normalized)
+        ? segment
+        : ":segment";
+    }).join("/")}`.slice(0, 160);
+  }
+
+  return { run, MAX_REQUESTS, MAX_CRAWL_PAGES, MAX_TOTAL_REQUESTS };
 })();

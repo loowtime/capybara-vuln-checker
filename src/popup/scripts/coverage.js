@@ -200,11 +200,19 @@ window.CapybaraCoverage = (() => {
       );
     }
     const requests = count(input.requests);
-    const failed = Math.min(count(input.failed), requests);
+    const failed = Math.min(
+      count(input.failed) + count(input.crawlParseFailures),
+      requests
+    );
     const maxRequests = count(input.maxRequests);
+    const crawlPages = count(input.crawlPages);
+    const maxCrawlPages = count(input.maxCrawlPages);
+    const crawlDetails = maxCrawlPages
+      ? ` Crawl: ${crawlPages} von maximal ${maxCrawlPages} HTML-Seiten, Tiefe höchstens 2.`
+      : "";
     const details =
-      `${requests} von maximal ${maxRequests} HEAD-/GET-Anfragen an denselben Origin; ` +
-      "Robots.txt-Pfade werden nicht weiter abgerufen; keine Payloads, Credentials oder weiterverfolgten Redirects.";
+      `${requests} von maximal ${maxRequests} HTTP-Anfragen an denselben Origin;` +
+      `${crawlDetails} Robots.txt-Pfade werden nicht weiter abgerufen; keine Cookies/Credentials, Payloads, Formularübermittlung oder weiterverfolgten Redirects.`;
     if (!requests) {
       return entry(
         "Opt-in Low-Impact-HTTP-Prüfungen",

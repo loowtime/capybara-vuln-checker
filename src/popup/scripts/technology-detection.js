@@ -370,6 +370,81 @@ window.CapybaraDetection = (() => {
     }
 
     const security = [];
+    const routeSources = [
+      {
+        kind: "Ressource",
+        urls: resourceUrls
+      },
+      {
+        kind: "Link",
+        urls: Array.from(document.querySelectorAll("a[href]"))
+          .slice(0, 500)
+          .map((anchor) => anchor.href)
+      },
+      {
+        kind: "Formular",
+        urls: Array.from(document.forms)
+          .slice(0, 200)
+          .map((form) => form.action || location.href)
+      }
+    ];
+    const routePattern = /(?:^|\/)(?:api|graphql|oauth|auth|login|logout|admin|manage|internal|debug|actuator|swagger|openapi|docs?|wp-admin|wp-login\.php|xmlrpc\.php)(?:\/|$)/i;
+    const knownRouteSegments = new Set([
+      "api", "graphql", "oauth", "auth", "login", "logout", "admin", "manage",
+      "internal", "debug", "actuator", "swagger", "openapi", "doc", "docs",
+      "wp-admin", "wp-login.php", "xmlrpc.php", "users", "user", "accounts",
+      "account", "sessions", "session", "tokens", "token", "health", "status",
+      "config", "metrics"
+    ]);
+    const routeHints = new Map();
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (
+            !["http:", "https:"].includes(target.protocol) ||
+            target.origin !== location.origin ||
+            target.username ||
+            target.password ||
+            !routePattern.test(target.pathname)
+          ) {
+            continue;
+          }
+          const path = `/${target.pathname.split("/")
+            .filter(Boolean)
+            .map((segment) => {
+              const normalized = segment.toLowerCase();
+              return knownRouteSegments.has(normalized) || /^v\d+$/.test(normalized)
+                ? segment
+                : ":segment";
+            })
+            .join("/")}`.slice(0, 160);
+          if (!routeHints.has(path) && routeHints.size >= 20) continue;
+          const sources = routeHints.get(path) ?? new Set();
+          sources.add(routeSource.kind);
+          routeHints.set(path, sources);
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (routeHints.size) {
+      const paths = [...routeHints.keys()].sort();
+      security.push({
+        level: "info",
+        title: "API- und Verwaltungsrouten im Seiten-DOM erkannt",
+        detail: `${paths.length} gleich-origin Pfad-Hinweis(e) in bereits gerenderten Links, Formularen oder Ressourcen. Dynamische Segmente wurden redigiert; Query-Parameter und Fragmente wurden nicht übernommen. Die Pfade sind Recon-Hinweise, keine bestätigten Endpunkte; es wurden keine zusätzlichen Anfragen gesendet.`,
+        source: "Passive DOM-Analyse",
+        detectionMethod: "Same-Origin-Pfadabgleich in bereits gerenderten DOM-Referenzen ohne Netzwerkanfragen",
+        confidence: "low",
+        technicalEvidence: {
+          paths,
+          sourceKinds: [...new Set([...routeHints.values()].flatMap((sources) => [...sources]))].sort(),
+          activeRequests: false
+        }
+      });
+    }
+
     const isHttps = location.protocol === "https:";
     if (!isHttps) {
       security.push({
@@ -525,6 +600,56 @@ window.CapybaraDetection = (() => {
         level: "warning",
         title: "Passwortformular sendet über HTTP",
         detail: `${insecurePasswordForms} Passwortformular(e) senden an eine HTTP-Adresse. Zieladresse auf HTTPS umstellen.`
+      });
+    }
+    if (passwordForms.length) {
+      let postFormCount = 0;
+      let httpsActionCount = 0;
+      let unknownActionCount = 0;
+      let passwordAutocompleteCount = 0;
+      let csrfNameHintCount = 0;
+      for (const form of passwordForms) {
+        if ((form.method || "get").toLowerCase() === "post") postFormCount += 1;
+        try {
+          if (new URL(form.action || location.href, location.href).protocol === "https:") {
+            httpsActionCount += 1;
+          }
+        } catch {
+          unknownActionCount += 1;
+        }
+        const passwordFields = Array.from(
+          form.querySelectorAll('input[type="password"]')
+        );
+        if (passwordFields.some((field) =>
+          ["current-password", "new-password"].includes(
+            (field.autocomplete ?? "").toLowerCase()
+          )
+        )) {
+          passwordAutocompleteCount += 1;
+        }
+        if (Array.from(form.querySelectorAll('input[type="hidden"]')).some((field) =>
+          /(?:csrf|xsrf|authenticity|requestverificationtoken)/i.test(field.name ?? "")
+        )) {
+          csrfNameHintCount += 1;
+        }
+      }
+      security.push({
+        level: "info",
+        title: "Passiver Loginformular-Audit",
+        detail: `${passwordForms.length} Passwortformular(e) erkannt; ${postFormCount} verwenden POST, ${httpsActionCount} haben ein HTTPS-Ziel, ${unknownActionCount} haben ein nicht auswertbares Ziel, ${passwordAutocompleteCount} kennzeichnen das Passwortfeld mit autocomplete und ${csrfNameHintCount} enthalten einen CSRF-ähnlichen Hidden-Fieldnamen. Es wurden keine Formularwerte gelesen oder Formulare abgesendet; CSRF-Schutz und Authentifizierungslogik wurden nicht validiert.`,
+        source: "Passive DOM-Analyse",
+        detectionMethod: "Auswertung von Formularmethoden und Feldattributen ohne Formularübermittlung",
+        confidence: "low",
+        technicalEvidence: {
+          passwordFormCount: passwordForms.length,
+          postFormCount,
+          httpsActionCount,
+          unknownActionCount,
+          passwordAutocompleteCount,
+          csrfNameHintCount,
+          formsSubmitted: false,
+          fieldValuesRead: false
+        }
       });
     }
 
@@ -839,6 +964,62 @@ window.CapybaraDetection = (() => {
       });
     }
     security.push(...secretFindings);
+
+    const jwtMetadataPattern = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.(?:[A-Za-z0-9_-]+)?(?=$|[^A-Za-z0-9_-])/g;
+    const jwtMatches = [...new Set(secretPageText.match(jwtMetadataPattern) ?? [])];
+    let unsignedJwtCount = 0;
+    let missingExpiryCount = 0;
+    let expiredExpiryCount = 0;
+    for (const token of jwtMatches.slice(0, 50)) {
+      try {
+        const [encodedHeader, encodedPayload] = token.split(".");
+        const decodeSegment = (segment) => {
+          const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+          const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+          const bytes = Uint8Array.from(atob(padded), (character) =>
+            character.charCodeAt(0)
+          );
+          return JSON.parse(new TextDecoder().decode(bytes));
+        };
+        const header = decodeSegment(encodedHeader);
+        const payload = decodeSegment(encodedPayload);
+        if (!header || typeof header !== "object" || Array.isArray(header) ||
+            !payload || typeof payload !== "object" || Array.isArray(payload)) {
+          continue;
+        }
+        if (header.alg === "none") unsignedJwtCount += 1;
+        if (!Object.prototype.hasOwnProperty.call(payload, "exp")) {
+          missingExpiryCount += 1;
+        } else if (
+          typeof payload.exp === "number" &&
+          Number.isFinite(payload.exp) &&
+          payload.exp * 1000 <= Date.now()
+        ) {
+          expiredExpiryCount += 1;
+        }
+      } catch {
+        continue;
+      }
+    }
+    if (unsignedJwtCount || missingExpiryCount || expiredExpiryCount) {
+      security.push({
+        level: "info",
+        title: "JWT-Metadaten mit Prüfansätzen erkannt",
+        detail: `${unsignedJwtCount} Token(s) mit alg=none, ${missingExpiryCount} ohne exp-Claim und ${expiredExpiryCount} mit abgelaufenem exp-Claim gemäß lokaler Browseruhr unter den lokal auswertbaren JWTs. Header und Claims wurden nicht signaturverifiziert; serverseitige Akzeptanz ist unbekannt. Token- und Claim-Werte werden nicht exportiert.`,
+        source: "Passive DOM-Analyse",
+        detectionMethod: "Lokale Dekodierung ausgewählter JWT-Metadaten ohne Signaturprüfung oder Netzwerkanfragen",
+        confidence: "low",
+        technicalEvidence: {
+          analyzedTokenCount: Math.min(jwtMatches.length, 50),
+          truncated: jwtMatches.length > 50,
+          unsignedJwtCount,
+          missingExpiryCount,
+          expiredExpiryCount,
+          signatureVerified: false,
+          claimValuesIncluded: false
+        }
+      });
+    }
 
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {

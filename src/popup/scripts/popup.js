@@ -1,4 +1,5 @@
 const authorizationCheckbox = document.querySelector("#authorized");
+const authorizationOriginElement = document.querySelector("#authorized-origin");
 const activeChecksElement = document.querySelector("#active-checks");
 const scanButton = document.querySelector("#scan");
 const statusElement = document.querySelector("#status");
@@ -25,9 +26,21 @@ const clearHistoryButton = document.querySelector("#clear-history");
 let activePage = null;
 let currentReport = null;
 let findingsState = null;
+let scanInProgress = false;
+
+function updateAuthorizationTarget() {
+  authorizationOriginElement.textContent =
+    activePage?.url.origin ?? "keine HTTP-/HTTPS-Website";
+}
 
 authorizationCheckbox.addEventListener("change", () => {
-  scanButton.disabled = !authorizationCheckbox.checked || !activePage;
+  if (authorizationCheckbox.checked && activePage) {
+    CapybaraScanAuthorization.authorize(activePage.url.origin);
+  } else {
+    CapybaraScanAuthorization.revoke();
+  }
+  scanButton.disabled =
+    scanInProgress || !authorizationCheckbox.checked || !activePage;
 });
 
 async function getActiveWebTab() {
@@ -43,11 +56,16 @@ async function getActiveWebTab() {
 }
 
 async function initializePopup() {
+  authorizationCheckbox.checked = false;
+  activeChecksElement.checked = false;
+  CapybaraScanAuthorization.revoke();
   try {
     activePage = await getActiveWebTab();
-    scanButton.disabled = !authorizationCheckbox.checked;
+    updateAuthorizationTarget();
+    scanButton.disabled = true;
     await renderHistory(activePage.url.origin);
   } catch (error) {
+    updateAuthorizationTarget();
     statusElement.textContent = error.message;
   }
 }
@@ -165,22 +183,43 @@ function resetFindingFilter() {
 }
 
 async function scanWebsite() {
-  scanButton.disabled = true;
-  statusElement.textContent = "Antwort-Header werden gelesen …";
-  setReport(null);
-  findingsState = null;
-  findingsControls.hidden = true;
-  resetFindingFilter();
-  serverElement.replaceChildren();
-  tlsElement.replaceChildren();
-  componentsElement.replaceChildren();
-  thirdPartiesElement.replaceChildren();
-  postureElement.replaceChildren();
-  historyElement.replaceChildren();
-  resultsElement.replaceChildren();
-  coverageElement.replaceChildren();
+  const confirmedOrigin = activePage?.url.origin;
+  if (
+    !confirmedOrigin ||
+    !CapybaraScanAuthorization.consume(
+      confirmedOrigin,
+      authorizationCheckbox.checked
+    )
+  ) {
+    authorizationCheckbox.checked = false;
+    activeChecksElement.checked = false;
+    CapybaraScanAuthorization.revoke();
+    scanButton.disabled = true;
+    statusElement.textContent =
+      "Bestätige vor jedem Scan erneut, dass du diese Website prüfen darfst.";
+    return;
+  }
 
+  CapybaraScanAuthorization.revoke();
+  scanInProgress = true;
+  authorizationCheckbox.disabled = true;
+  activeChecksElement.disabled = true;
+  scanButton.disabled = true;
   try {
+    statusElement.textContent = "Antwort-Header werden gelesen …";
+    setReport(null);
+    findingsState = null;
+    findingsControls.hidden = true;
+    resetFindingFilter();
+    serverElement.replaceChildren();
+    tlsElement.replaceChildren();
+    componentsElement.replaceChildren();
+    thirdPartiesElement.replaceChildren();
+    postureElement.replaceChildren();
+    historyElement.replaceChildren();
+    resultsElement.replaceChildren();
+    coverageElement.replaceChildren();
+
     if (!activePage) {
       throw new Error("Kein prüfbarer Website-Tab gefunden. Öffne das Popup erneut.");
     }
@@ -363,15 +402,20 @@ async function scanWebsite() {
       requests: 0,
       failedRequests: 0,
       skippedUnsafeSourceMaps: 0,
-      maxRequests: CapybaraActiveVerification.MAX_REQUESTS
+      crawlParseFailures: 0,
+      maxRequests: CapybaraActiveVerification.MAX_TOTAL_REQUESTS,
+      crawlPages: 0,
+      maxCrawlPages: CapybaraActiveVerification.MAX_CRAWL_PAGES
     };
     if (activeChecksElement.checked) {
       statusElement.textContent =
-        `Aktive Low-Impact-Prüfung: same-origin Endpunkte und Source-Maps ` +
+        `Aktive Prüfung: begrenzter anonymer Same-Origin-Crawl und feste Prüfpunkte ` +
         `(max. ${activeVerification.maxRequests} Anfragen) …`;
       activeVerification = await CapybaraActiveVerification.run(
         url.origin,
-        pageInspection.sourceMapHints ?? []
+        pageInspection.sourceMapHints ?? [],
+        undefined,
+        { crawl: true }
       );
     }
     const posture = [
@@ -457,7 +501,10 @@ async function scanWebsite() {
         requests: activeVerification.requests,
         failed: activeVerification.failedRequests,
         skippedUnsafeSourceMaps: activeVerification.skippedUnsafeSourceMaps,
-        maxRequests: activeVerification.maxRequests
+        crawlParseFailures: activeVerification.crawlParseFailures,
+        maxRequests: activeVerification.maxRequests,
+        crawlPages: activeVerification.crawlPages,
+        maxCrawlPages: activeVerification.maxCrawlPages
       },
       history: historyState
     });
@@ -495,7 +542,13 @@ async function scanWebsite() {
     statusElement.textContent =
       error.message || "Die Server-Version konnte nicht geprüft werden.";
   } finally {
-    scanButton.disabled = !authorizationCheckbox.checked || !activePage;
+    CapybaraScanAuthorization.revoke();
+    authorizationCheckbox.checked = false;
+    authorizationCheckbox.disabled = false;
+    activeChecksElement.checked = false;
+    activeChecksElement.disabled = false;
+    scanInProgress = false;
+    scanButton.disabled = true;
   }
 }
 

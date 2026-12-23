@@ -736,6 +736,58 @@ test("respects the maxPages option for versionless wildcard queries", async () =
   assert.equal(result.truncated, true);
 });
 
+test("summarizes password-form safeguards without reading values or submitting forms", async () => {
+  const context = loadModules();
+  const password = { type: "password", autocomplete: "current-password", value: "never-read" };
+  const csrf = { name: "csrf_token", value: "csrf-value-never-read" };
+  const form = {
+    action: "https://site.example.test/login",
+    method: "post",
+    querySelector: (selector) => selector === 'input[type="password"]' ? password : null,
+    querySelectorAll: (selector) => {
+      if (selector === 'input[type="password"]') return [password];
+      if (selector === 'input[type="hidden"]') return [csrf];
+      return [];
+    }
+  };
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    forms: [form],
+    documentElement: { outerHTML: "" }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          location: {
+            href: "https://site.example.test/",
+            origin: "https://site.example.test",
+            protocol: "https:"
+          }
+        })
+      }]
+    }
+  };
+
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const finding = result.security.find((entry) =>
+    entry.title === "Passiver Loginformular-Audit"
+  );
+  assert(finding);
+  assert.equal(finding.technicalEvidence.passwordFormCount, 1);
+  assert.equal(finding.technicalEvidence.postFormCount, 1);
+  assert.equal(finding.technicalEvidence.httpsActionCount, 1);
+  assert.equal(finding.technicalEvidence.passwordAutocompleteCount, 1);
+  assert.equal(finding.technicalEvidence.csrfNameHintCount, 1);
+  assert.equal(finding.technicalEvidence.formsSubmitted, false);
+  assert.equal(finding.technicalEvidence.fieldValuesRead, false);
+  assert(!JSON.stringify(result).includes("never-read"));
+  assert(!JSON.stringify(result).includes("csrf-value-never-read"));
+});
+
 test("versionless products carry a wildcard CPE for the NVD fallback", () => {
   const { window } = loadModules();
   const products = window.CapybaraDetection.inspectResponseHeaders({
@@ -781,6 +833,153 @@ test("scans the rendered DOM for exposed secrets without transmitting values", a
   const serialized = JSON.stringify(result);
   assert(!serialized.includes("AKIAIOSFODNN7EXAMPLE"));
   assert(!serialized.includes("xoxb-123456789012-abcdefghij"));
+});
+
+test("maps same-origin API and admin route hints without query data or requests", async () => {
+  const context = loadModules();
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: (selector) => {
+      if (selector === "script[src], link[href]") return [
+        { src: "https://site.example.test/swagger/openapi.json?key=private" }
+      ];
+      if (selector === "a[href]") return [
+        { href: "https://site.example.test/api/v2/users/782?access_token=private#profile" },
+        { href: "https://site.example.test/admin/tim" },
+        { href: "https://external.example.test/admin" }
+      ];
+      return [];
+    },
+    forms: [{
+      action: "https://site.example.test/auth/login?email=private",
+      querySelector: () => null,
+      querySelectorAll: () => []
+    }],
+    documentElement: { outerHTML: "" }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          fetch: () => assert.fail("Passive route discovery must not send requests"),
+          location: {
+            href: "https://site.example.test/",
+            origin: "https://site.example.test",
+            protocol: "https:"
+          }
+        })
+      }]
+    }
+  };
+
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const finding = result.security.find((entry) =>
+    entry.title === "API- und Verwaltungsrouten im Seiten-DOM erkannt"
+  );
+  assert(finding);
+  assert.deepEqual(Array.from(finding.technicalEvidence.paths), [
+    "/admin/:segment",
+    "/api/v2/users/:segment",
+    "/auth/login",
+    "/swagger/:segment"
+  ]);
+  const serialized = JSON.stringify(finding);
+  assert(!serialized.includes("private"));
+  assert(!serialized.includes("tim"));
+  assert(!serialized.includes("external.example.test"));
+  assert.equal(finding.technicalEvidence.activeRequests, false);
+});
+
+test("triages JWT metadata locally without exporting token or claim values", async () => {
+  const context = loadModules();
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = [
+    encode({ alg: "none", typ: "JWT" }),
+    encode({ sub: "private-user", exp: 1 }),
+    ""
+  ].join(".");
+  const missingExpiryToken = [
+    encode({ alg: "HS256", typ: "JWT" }),
+    encode({ sub: "private-user", scope: "read" }),
+    "othersignature"
+  ].join(".");
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    forms: [],
+    documentElement: { outerHTML: `<span>${token} ${missingExpiryToken}</span>` }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          atob: (value) => Buffer.from(value, "base64").toString("binary"),
+          TextDecoder,
+          location: {
+            href: "https://site.example.test/",
+            origin: "https://site.example.test",
+            protocol: "https:"
+          }
+        })
+      }]
+    }
+  };
+
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const finding = result.security.find((entry) =>
+    entry.title === "JWT-Metadaten mit Prüfansätzen erkannt"
+  );
+  assert(finding);
+  assert.equal(finding.technicalEvidence.unsignedJwtCount, 1);
+  assert.equal(finding.technicalEvidence.expiredExpiryCount, 1);
+  assert.equal(finding.technicalEvidence.missingExpiryCount, 1);
+  assert.equal(finding.technicalEvidence.analyzedTokenCount, 2);
+  assert.equal(finding.technicalEvidence.signatureVerified, false);
+  const serialized = JSON.stringify(result);
+  assert(!serialized.includes(token));
+  assert(!serialized.includes("private-user"));
+});
+
+test("does not flag signed JWT metadata with a future expiry", async () => {
+  const context = loadModules();
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = [
+    encode({ alg: "HS256", typ: "JWT" }),
+    encode({ sub: "private-user", exp: Math.floor(Date.now() / 1000) + 3600 }),
+    "signaturebytes"
+  ].join(".");
+  const document = {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    forms: [],
+    documentElement: { outerHTML: token }
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{
+        result: await vm.runInNewContext(`(${func.toString()})()`, {
+          document,
+          URL,
+          atob: (value) => Buffer.from(value, "base64").toString("binary"),
+          TextDecoder,
+          location: {
+            href: "https://site.example.test/",
+            origin: "https://site.example.test",
+            protocol: "https:"
+          }
+        })
+      }]
+    }
+  };
+
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  assert(!result.security.some((entry) =>
+    entry.title === "JWT-Metadaten mit Prüfansätzen erkannt"
+  ));
 });
 
 test("detects Drupal version from the generator meta element", async () => {

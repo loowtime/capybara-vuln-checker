@@ -28,7 +28,9 @@ test("marks a complete website scan with all sources available", () => {
       requests: 8,
       failed: 0,
       skippedUnsafeSourceMaps: 1,
-      maxRequests: 10
+      maxRequests: 20,
+      crawlPages: 2,
+      maxCrawlPages: 10
     },
     history: { state: "recorded" }
   });
@@ -43,11 +45,15 @@ test("marks a complete website scan with all sources available", () => {
   assert.equal(byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").state, "complete");
   assert.match(
     byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").detail,
-    /8 von maximal 10/
+    /8 von maximal 20/
   );
   assert.match(
     byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").detail,
     /Robots\.txt/
+  );
+  assert.match(
+    byLabel(report, "Opt-in Low-Impact-HTTP-Prüfungen").detail,
+    /2 von maximal 10 HTML-Seiten, Tiefe höchstens 2/
   );
   assert.equal(byLabel(report, "Kuratierter Advisory-Katalog").state, "complete");
   assert.equal(byLabel(report, "Lokale Scan-Historie").state, "complete");
