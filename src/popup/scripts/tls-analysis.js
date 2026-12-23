@@ -59,7 +59,7 @@ globalThis.CapybaraTls = (() => {
     };
   }
 
-  function assess(info, error = null) {
+  function assess(info, error = null, now = Date.now()) {
     if (error) {
       return {
         available: false,
@@ -133,6 +133,40 @@ globalThis.CapybaraTls = (() => {
         detail: "Firefox konnte keine vertrauenswürdige Zertifikatskette bestätigen.",
         evidence: { isUntrusted: true }
       });
+    }
+    const currentTime = Number.isFinite(now) ? now : Date.now();
+    const validityStart = Date.parse(metadata.certificate?.validity?.start ?? "");
+    const validityEnd = Date.parse(metadata.certificate?.validity?.end ?? "");
+    if (metadata.isNotValidAtThisTime !== true) {
+      if (Number.isFinite(validityStart) && validityStart > currentTime) {
+        issues.push({
+          level: "warning",
+          title: "Zertifikat ist noch nicht gültig",
+          detail: `Laut Zertifikat beginnt die Gültigkeit am ${new Date(validityStart).toISOString().slice(0, 10)}.`,
+          evidence: { validFrom: metadata.certificate.validity.start }
+        });
+      } else if (Number.isFinite(validityEnd) && validityEnd <= currentTime) {
+        issues.push({
+          level: "warning",
+          title: "Zertifikat ist abgelaufen",
+          detail: `Laut Zertifikat endete die Gültigkeit am ${new Date(validityEnd).toISOString().slice(0, 10)}.`,
+          evidence: { validUntil: metadata.certificate.validity.end }
+        });
+      } else if (
+        Number.isFinite(validityEnd) &&
+        validityEnd - currentTime <= 30 * 24 * 60 * 60 * 1000
+      ) {
+        const daysRemaining = Math.ceil((validityEnd - currentTime) / (24 * 60 * 60 * 1000));
+        issues.push({
+          level: "warning",
+          title: "Zertifikat läuft bald ab",
+          detail: `Das Zertifikat läuft in ${daysRemaining} Tag(en) ab (${new Date(validityEnd).toISOString().slice(0, 10)}).`,
+          evidence: {
+            validUntil: metadata.certificate.validity.end,
+            daysRemaining
+          }
+        });
+      }
     }
     return {
       available: true,

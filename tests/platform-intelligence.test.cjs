@@ -74,6 +74,31 @@ test("risk treats negative KEV results correctly and reduces weak matches", () =
   assert.equal(verifiedKnownExploited.level, "kritisch");
 });
 
+test("exploit-tagged NVD references inform reasons and same-priority ordering", () => {
+  const { CapybaraRisk } = loadPlatform();
+  const findings = CapybaraRisk.prioritizeAll([
+    {
+      id: "CVE-2026-10001",
+      score: 5.0,
+      confidence: "medium",
+      matchConfidence: { level: "medium", score: 70 },
+      technicalEvidence: { nvdExploitReferences: [] }
+    },
+    {
+      id: "CVE-2026-10002",
+      score: 5.0,
+      confidence: "medium",
+      matchConfidence: { level: "medium", score: 70 },
+      technicalEvidence: { nvdExploitReferences: ["https://example.org/poc"] }
+    }
+  ]);
+
+  assert.equal(findings[0].id, "CVE-2026-10002");
+  assert.match(findings[0].risk.reasons.join(" "), /Exploit-Tag/);
+  assert.match(findings[0].risk.reasons.join(" "), /nicht verifiziert/);
+  assert.equal(findings[0].risk.level, findings[1].risk.level);
+});
+
 test("parses valid KEV records and ignores malformed identifiers", () => {
   const { CapybaraThreatIntel } = loadPlatform();
   const records = CapybaraThreatIntel.parseKevFeed({

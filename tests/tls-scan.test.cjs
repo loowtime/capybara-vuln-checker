@@ -153,6 +153,45 @@ test("identifies old protocols and Firefox-reported certificate problems", () =>
   );
 });
 
+test("warns about certificates that are not yet valid, expiring soon, or expired", () => {
+  const tls = loadTls();
+  const now = Date.parse("2026-11-01T00:00:00.000Z");
+  const assessCertificate = (validity) => tls.assess({
+    state: "secure",
+    isNotValidAtThisTime: false,
+    certificates: [{ validity }]
+  }, null, now);
+  const timestamp = (value) => Date.parse(value);
+
+  assert.equal(
+    assessCertificate({
+      start: timestamp("2026-11-02T00:00:00.000Z"),
+      end: timestamp("2027-01-01T00:00:00.000Z")
+    }).issues[0].title,
+    "Zertifikat ist noch nicht gültig"
+  );
+  const expiring = assessCertificate({
+    start: timestamp("2026-01-01T00:00:00.000Z"),
+    end: timestamp("2026-11-11T00:00:00.000Z")
+  }).issues[0];
+  assert.equal(expiring.title, "Zertifikat läuft bald ab");
+  assert.equal(expiring.evidence.daysRemaining, 10);
+  assert.equal(
+    assessCertificate({
+      start: timestamp("2026-01-01T00:00:00.000Z"),
+      end: timestamp("2026-10-31T00:00:00.000Z")
+    }).issues[0].title,
+    "Zertifikat ist abgelaufen"
+  );
+  assert.equal(
+    assessCertificate({
+      start: timestamp("2026-01-01T00:00:00.000Z"),
+      end: timestamp("2027-01-01T00:00:00.000Z")
+    }).issues.length,
+    0
+  );
+});
+
 test("reports insecure HTTP and unavailable or malformed TLS data explicitly", () => {
   const tls = loadTls();
   assert.equal(tls.assess({ state: "insecure" }).issues[0].title, "Verbindung ist nicht verschlüsselt");

@@ -359,6 +359,11 @@ test("excludes rejected CVEs returned by NVD", async () => {
             vulnStatus: "Analyzed",
             published: "2026-01-01T00:00:00.000",
             descriptions: [{ lang: "en", value: "Sample issue" }],
+            references: [
+              { url: "https://example.org/poc", tags: ["Exploit"] },
+              { url: "http://insecure.example/poc", tags: ["Exploit"] },
+              { url: "https://example.org/advisory", tags: ["Vendor Advisory"] }
+            ],
             metrics: {
               cvssMetricV31: [{
                 type: "Primary",
@@ -383,6 +388,48 @@ test("excludes rejected CVEs returned by NVD", async () => {
     "Keine Privilegien erforderlich",
     "Keine Nutzerinteraktion erforderlich"
   ]);
+  assert.deepEqual(
+    Array.from(result.findings[0].technicalEvidence.nvdExploitReferences),
+    ["https://example.org/poc"]
+  );
+});
+
+test("renders only secure, labeled NVD exploit-reference links", () => {
+  const document = {
+    createElement(tagName) {
+      return {
+        tagName,
+        children: [],
+        append(...children) {
+          this.children.push(...children);
+        },
+        setAttribute(name, value) {
+          this[name] = value;
+        }
+      };
+    }
+  };
+  const context = vm.createContext({ window: {}, document, URL });
+  vm.runInContext(
+    fs.readFileSync(path.join(root, "src/popup/scripts/popup-ui.js"), "utf8"),
+    context
+  );
+
+  const note = context.window.CapybaraUI.createExploitReferenceNote([
+    "https://example.org/poc",
+    "http://example.org/insecure",
+    "https://user:pass@example.org/credentials",
+    "javascript:alert(1)"
+  ]);
+  const link = note.children.find((child) => child?.tagName === "a");
+  assert.equal(link.href, "https://example.org/poc");
+  assert.equal(link.target, "_blank");
+  assert.equal(link.rel, "noopener noreferrer");
+  assert.equal(link["aria-label"], "Exploit-Referenz bei example.org öffnen");
+  assert.equal(
+    context.window.CapybaraUI.createExploitReferenceNote(["http://example.org/poc"]),
+    null
+  );
 });
 
 test("classifies root and privilege escalation as description hints, not confirmed access", () => {
@@ -774,7 +821,19 @@ test("flags passive client-side anti-patterns without reading stored values", as
       ];
       if (selector === "script:not([src])") return [
         { textContent: "window.parent.postMessage({token: 'x'}, '*')", nonce: "" },
-        { textContent: "console.log('ok')", nonce: "abc" }
+        { textContent: "console.log('ok')", nonce: "abc" },
+        {
+          textContent: "const input = new URLSearchParams(location.search).get('q'); output.innerHTML = input;",
+          nonce: ""
+        },
+        {
+          textContent: "window.addEventListener('message', (event) => { output.innerHTML = event.data; });",
+          nonce: ""
+        },
+        {
+          textContent: "window.addEventListener('message', (event) => { if (event.origin !== 'https://trusted.example') return; output.textContent = event.data; });",
+          nonce: ""
+        }
       ];
       return [];
     },
@@ -798,6 +857,8 @@ test("flags passive client-side anti-patterns without reading stored values", as
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const titles = result.security.map((finding) => finding.title);
   assert(titles.includes("postMessage mit Wildcard-Ziel erkannt"));
+  assert(titles.includes("Möglicher DOM-XSS-Datenfluss im Inline-Skript"));
+  assert(titles.includes("postMessage-Handler ohne erkennbaren event.origin-Zugriff"));
   assert(titles.includes("Inline-Skripte ohne Nonce"));
   assert(titles.includes("Sensible Schlüsselnamen im clientseitigen Speicher"));
   assert(titles.includes("Entwicklungs-/Debug-Build erkannt"));
@@ -806,6 +867,20 @@ test("flags passive client-side anti-patterns without reading stored values", as
     finding.title.includes("clientseitigen Speicher")
   );
   assert.deepEqual(Array.from(storageFinding.technicalEvidence.keyNames), ["localStorage: authToken"]);
+  const domXssFinding = result.security.find((finding) =>
+    finding.title === "Möglicher DOM-XSS-Datenfluss im Inline-Skript"
+  );
+  assert.deepEqual(Array.from(domXssFinding.technicalEvidence.sourceIndicators), [
+    "URL-Daten",
+    "Message-Daten"
+  ]);
+  assert.deepEqual(Array.from(domXssFinding.technicalEvidence.sinkIndicators), [
+    "innerHTML/outerHTML"
+  ]);
+  const messageFinding = result.security.find((finding) =>
+    finding.title === "postMessage-Handler ohne erkennbaren event.origin-Zugriff"
+  );
+  assert.equal(messageFinding.technicalEvidence.inlineScriptCount, 1);
   assert(!JSON.stringify(result).includes("value-never-read"));
 });
 

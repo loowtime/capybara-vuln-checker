@@ -169,6 +169,27 @@ window.CapybaraNvd = (() => {
     return hints;
   }
 
+  function getExploitReferences(references) {
+    const urls = new Set();
+    for (const reference of Array.isArray(references) ? references : []) {
+      if (
+        !Array.isArray(reference?.tags) ||
+        !reference.tags.some((tag) => typeof tag === "string" && tag.toLowerCase() === "exploit") ||
+        typeof reference.url !== "string" ||
+        reference.url.length > 2048
+      ) continue;
+      try {
+        const url = new URL(reference.url);
+        if (url.protocol !== "https:" || url.username || url.password) continue;
+        urls.add(url.href);
+        if (urls.size === 5) break;
+      } catch {
+        continue;
+      }
+    }
+    return [...urls];
+  }
+
   function compareVersions(left, right) {
     const parse = (version) => {
       const match = String(version).trim().replace(/^v/i, "").match(
@@ -383,7 +404,8 @@ window.CapybaraNvd = (() => {
           confidence: "medium",
           technicalEvidence: {
             cveStatus: cve.vulnStatus ?? "Unknown",
-            cpeMatch: "CPE-Name wurde an NVD übermittelt; NVD-Eintrag beweist keine tatsächliche Verwundbarkeit."
+            cpeMatch: "CPE-Name wurde an NVD übermittelt; NVD-Eintrag beweist keine tatsächliche Verwundbarkeit.",
+            nvdExploitReferences: getExploitReferences(cve.references)
           }
         };
       });
@@ -404,6 +426,7 @@ window.CapybaraNvd = (() => {
     assessImpact,
     compareVersions,
     getAttackHints,
+    getExploitReferences,
     fetchProductCves,
     versionIsAffected
   };

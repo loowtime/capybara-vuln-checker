@@ -649,12 +649,76 @@ window.CapybaraDetection = (() => {
     ).slice(0, 300);
     let postMessageWildcard = 0;
     let inlineWithoutNonce = 0;
+    let domXssScriptCount = 0;
+    let messageHandlersWithoutOriginCheck = 0;
+    const domXssSources = new Set();
+    const domXssSinks = new Set();
+    const sourcePatterns = [
+      ["URL-Daten", /\blocation\s*\.\s*(?:search|hash|href)\b|\bURLSearchParams\b/i],
+      ["Referrer", /\bdocument\s*\.\s*referrer\b/i],
+      ["Message-Daten", /\b[A-Za-z_$][\w$]*\.data\b/]
+    ];
+    const sinkPatterns = [
+      ["innerHTML/outerHTML", /\.\s*(?:innerHTML|outerHTML)\s*=/i],
+      ["insertAdjacentHTML", /\.insertAdjacentHTML\s*\(/i],
+      ["document.write", /\bdocument\s*\.\s*write(?:ln)?\s*\(/i],
+      ["eval/Function", /\beval\s*\(|\bnew\s+Function\s*\(/i]
+    ];
     for (const script of inlineScripts) {
       const scriptText = (script.textContent ?? "").slice(0, 100000);
       if (/\.postMessage\s*\(/.test(scriptText) && /['"]\*['"]/.test(scriptText)) {
         postMessageWildcard += 1;
       }
       if (!script.nonce) inlineWithoutNonce += 1;
+
+      const sourceIndicators = sourcePatterns
+        .filter(([, pattern]) => pattern.test(scriptText))
+        .map(([label]) => label);
+      const sinkIndicators = sinkPatterns
+        .filter(([, pattern]) => pattern.test(scriptText))
+        .map(([label]) => label);
+      if (sourceIndicators.length && sinkIndicators.length) {
+        domXssScriptCount += 1;
+        sourceIndicators.forEach((indicator) => domXssSources.add(indicator));
+        sinkIndicators.forEach((indicator) => domXssSinks.add(indicator));
+      }
+
+      const hasMessageHandler =
+        /\baddEventListener\s*\(\s*["']message["']|\.onmessage\s*=/.test(scriptText);
+      if (hasMessageHandler) {
+        const dataVariables = [...scriptText.matchAll(/\b([A-Za-z_$][\w$]*)\.data\b/g)]
+          .map((match) => match[1]);
+        const checksMessageOrigin = dataVariables.some((name) =>
+          new RegExp(`\\b${name}\\.origin\\b`).test(scriptText)
+        );
+        if (dataVariables.length && !checksMessageOrigin) {
+          messageHandlersWithoutOriginCheck += 1;
+        }
+      }
+    }
+    if (domXssScriptCount) {
+      security.push({
+        level: "info",
+        title: "Möglicher DOM-XSS-Datenfluss im Inline-Skript",
+        detail: `In ${domXssScriptCount} Inline-Skript(en) wurden Eingabequellen (${[...domXssSources].join(", ")}) und HTML-/Code-Sinks (${[...domXssSinks].join(", ")}) gemeinsam erkannt. Das ist eine statische Heuristik, kein nachgewiesener Datenfluss oder XSS. Prüfe Validierung, Escaping und sichere DOM-APIs; es wurden keine Payloads ausgeführt oder gesendet.`,
+        technicalEvidence: {
+          inlineScriptCount: domXssScriptCount,
+          sourceIndicators: [...domXssSources],
+          sinkIndicators: [...domXssSinks],
+          scriptsExecuted: false
+        }
+      });
+    }
+    if (messageHandlersWithoutOriginCheck) {
+      security.push({
+        level: "info",
+        title: "postMessage-Handler ohne erkennbaren event.origin-Zugriff",
+        detail: `${messageHandlersWithoutOriginCheck} Inline-Skript(e) verarbeiten event.data in einem message-Handler, ohne für dieselbe Event-Variable einen Zugriff auf event.origin zu zeigen. Prüfe eine exakte Origin-Allowlist und validiere zusätzlich das Nachrichtenformat; dies ist kein bestätigter Exploit.`,
+        technicalEvidence: {
+          inlineScriptCount: messageHandlersWithoutOriginCheck,
+          originCheckDetected: false
+        }
+      });
     }
     if (postMessageWildcard) {
       security.push({

@@ -461,6 +461,10 @@ window.CapybaraUI = {
       priority.className = `risk-label risk-${finding.risk?.level ?? "unbestimmt"}`;
       priority.textContent = `Priorität: ${finding.risk?.level ?? "unbestimmt"}`;
       article.append(priority);
+      const exploitReferenceNote = this.createExploitReferenceNote(
+        finding.technicalEvidence?.nvdExploitReferences
+      );
+      if (exploitReferenceNote) article.append(exploitReferenceNote);
       if (finding.matchConfidence) {
         const confidence = document.createElement("small");
         confidence.className = "match-confidence";
@@ -628,6 +632,34 @@ window.CapybaraUI = {
     raw.textContent = JSON.stringify(finding.technicalEvidence ?? {}, null, 2);
     disclosure.append(summary, facts, raw);
     return disclosure;
+  },
+
+  createExploitReferenceNote(references) {
+    const links = (Array.isArray(references) ? references : []).flatMap((referenceUrl) => {
+      try {
+        const url = new URL(referenceUrl);
+        if (url.protocol !== "https:" || url.username || url.password) return [];
+        const link = document.createElement("a");
+        link.href = url.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = url.hostname;
+        link.setAttribute("aria-label", `Exploit-Referenz bei ${url.hostname} öffnen`);
+        return [link];
+      } catch {
+        return [];
+      }
+    });
+    if (!links.length) return null;
+
+    const note = document.createElement("p");
+    note.className = "finding-exploit-references";
+    note.append("NVD-Exploit-Referenz(en), nicht unabhängig verifiziert: ");
+    links.forEach((link, index) => {
+      if (index) note.append(", ");
+      note.append(link);
+    });
+    return note;
   },
 
   createNote(title, text) {

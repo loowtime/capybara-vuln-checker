@@ -9,8 +9,16 @@ window.CapybaraRisk = {
     const matchConfidence = finding.matchConfidence?.level ?? "unknown";
     const networkReachable = finding.attackHints?.includes("Netzwerk-Vektor") ?? false;
     const observedInBrowser = context.exposure === "browser-observed";
+    const exploitReferences = finding.technicalEvidence?.nvdExploitReferences;
+    const hasExploitReference = Array.isArray(exploitReferences) &&
+      exploitReferences.some((url) => typeof url === "string");
 
     if (kev) reasons.push("CISA führt die CVE im Known Exploited Vulnerabilities-Katalog.");
+    if (hasExploitReference) {
+      reasons.push(
+        "NVD führt mindestens eine Referenz mit dem Exploit-Tag; Verfügbarkeit und Funktionsfähigkeit sind nicht verifiziert."
+      );
+    }
     if (epss !== null) {
       reasons.push(`FIRST EPSS schätzt die Ausnutzungswahrscheinlichkeit auf ${(epss * 100).toFixed(2)} %.`);
     }
@@ -73,6 +81,10 @@ window.CapybaraRisk = {
       return Number(right.kev === true || right.kev?.known === true) -
         Number(left.kev === true || left.kev?.known === true) ||
       (order[left.risk.level] ?? 4) - (order[right.risk.level] ?? 4) ||
+      Number(Array.isArray(right.technicalEvidence?.nvdExploitReferences) &&
+        right.technicalEvidence.nvdExploitReferences.length > 0) -
+      Number(Array.isArray(left.technicalEvidence?.nvdExploitReferences) &&
+        left.technicalEvidence.nvdExploitReferences.length > 0) ||
       (right.score ?? -1) - (left.score ?? -1);
     });
   }

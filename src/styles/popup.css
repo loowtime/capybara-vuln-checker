@@ -55,8 +55,28 @@ button {
   cursor: pointer;
 }
 
+a {
+  cursor: pointer;
+}
+
 button:hover {
   background: #286247;
+  margin: 4px 0;
+}
+
+.finding-exploit-references a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 8px;
+}
+
+.finding-exploit-references a:hover {
+  text-decoration-thickness: 0.15em;
+}
+
+.finding-exploit-references a:active {
+  text-decoration-thickness: 0.2em;
 }
 
 button:disabled {

@@ -28,15 +28,23 @@ Beispieldaten.
   Advisory-Katalog für WordPress-Plugins, JCE und PHP. Produkte ohne erkennbare
   Version werden als unbestätigte Wildcard-Kandidaten abgefragt.
 - **Priorisierung**: Triage aus CVSS, EPSS-Score, CISA-KEV-Status und
-  Angriffsvektor; Werte über 8,0 werden hervorgehoben. KEV/EPSS werden live
+  Angriffsvektor sowie NVD-Referenzen mit Exploit-Tag; diese Referenzen werden
+  innerhalb gleicher Prioritätsstufen vorgezogen. Exploit-Hinweise sind kein
+  Beleg für verfügbare oder funktionierende Exploits. KEV/EPSS werden live
   abgefragt (KEV-Feed 24 h lokal gecacht).
+- **TLS-Zertifikate**: Ablauf, baldiges Ablaufdatum (innerhalb von 30 Tagen)
+  und ein noch nicht gestarteter Gültigkeitszeitraum werden aus den von Firefox
+  gelieferten Zertifikatsdaten erkannt.
 - **Security-Posture**: CSP (inkl. Report-Only, unsichere Ausnahmen, base-uri),
   HSTS mit Preload-Prüfung, Clickjacking-, MIME-, Referrer- und
   Permissions-Policy, COOP/COEP/CORP, CORS-Konfiguration sowie Cookie-Attribute
   inkl. `__Host-`/`__Secure-`-Präfixregeln.
 - **DOM-Analyse**: Drittanbieter-Ressourcen je Ursprung, fehlende
   Subresource-Integrity, Frames ohne sandbox, Mixed Content, Passwortformulare,
-  sensible Felder per GET oder HTTP-Ziel und Hinweise auf Datei-/Pfad-Eingaben.
+  sensible Felder per GET oder HTTP-Ziel, Hinweise auf Datei-/Pfad-Eingaben,
+  mögliche DOM-XSS-Quelle/Sink-Muster und message-Handler ohne erkennbaren
+  Zugriff auf `event.origin`. Diese Muster sind manuelle Prüfhilfen, keine
+  Exploit-Nachweise.
 - **Geheimnis-Scan**: passiver Musterabgleich im gerenderten DOM auf AWS-,
   Google-, Stripe-Live-, GitHub-, SendGrid- und Slack-Token, Bearer-Token und
   JWTs. Nur Typ, Anzahl und maskierte Vorschau (`AKIA…`); der vollständige Wert
