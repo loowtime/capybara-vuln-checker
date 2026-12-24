@@ -616,6 +616,7 @@ test("red-team: AngularJS surfaces, redirect sinks, API docs", async () => {
   const context = redTeamPageContext({
     documentElement: { outerHTML: [
       "<div ng-bind-html='raw'></div>",
+      "<script>window.location = params['redirect_url'];</script>",
       "swagger-ui",
       ""
     ].join("\n") },

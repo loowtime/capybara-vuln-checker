@@ -1589,7 +1589,7 @@ window.CapybaraDetection = (() => {
       });
     }
 
-    const redirectSinkMatches = [...new Set(pageText.match(/(?:window|document)\.location(?:\.href)?\s*=\s*(?!["'`])[^;\n]{0,120}(?:URLSearchParams|params\[|query\.|location\.search|get\(|searchParams)/g) ?? [])];
+    const redirectSinkMatches = [...new Set(pageText.match(/(?:window|document)\.location(?:\.href)?\s*=\s*[^;\n]{0,120}(?:URLSearchParams|params\.|params\[|query\.|location\.search|searchParams)/g) ?? [])];
     if (redirectSinkMatches.length) {
       security.push({
         level: "info",
