@@ -336,6 +336,68 @@ window.CapybaraPosture = {
       });
     }
 
+    // WAF / reverse-proxy identification, derived from WAF-fingerprinting
+    // methodology. Knowing the edge technology informs bypass methodology,
+    // payload tuning, and rule-set assumptions during authorized testing.
+    const wafSignals = {
+      Cloudflare: [
+        headers["cf-ray"],
+        headers["cf-request-id"],
+        /cloudflare/i.test(header("server"))
+      ],
+      Akamai: [
+        headers["x-akamai-transformed"],
+        /akamai/i.test(header("server"))
+      ],
+      "Sucuri Cloudproxy": [
+        headers["x-sucuri-id"],
+        headers["x-sucuri-cache"]
+      ],
+      "Imperva/Incapsula": [
+        headers["x-iinfo"],
+        /incapsula|imperva/i.test(header("server"))
+      ],
+      "F5 BIG-IP": [
+        /big-?ip/i.test(header("server")),
+        /bigipserver/i.test(header("set-cookie"))
+      ],
+      ModSecurity: [
+        /mod_?security/i.test(header("server")),
+        headers["x-modsec"] !== undefined
+      ],
+      Fastly: [
+        headers["fastly-io-info"],
+        headers["x-fastly-request-id"],
+        /fastly/i.test(header("x-served-by") ?? "")
+      ],
+      Varnish: [
+        headers["x-varnish"],
+        /varnish/i.test(header("server"))
+      ],
+      "AWS CloudFront": [
+        headers["x-amz-cf-id"],
+        /cloudfront/i.test(header("via") ?? "")
+      ]
+    };
+    const wafDetected = [];
+    for (const [name, signals] of Object.entries(wafSignals)) {
+      if (signals.filter(Boolean).length) wafDetected.push(name);
+    }
+    if (wafDetected.length) {
+      findings.push({
+        level: "info",
+        title: "WAF or edge proxy identified",
+        detail: `Response headers identify edge technologies: ${wafDetected.join(", ")}. Edge identification informs bypass methodology, header normalization quirks, and rule-set assumptions during authorized testing. Identification is heuristic; absence of signals does not imply absence of a WAF.`,
+        source: "Passive HTTP header analysis",
+        detectionMethod: "Header pattern matching for known WAF/CDN fingerprints without additional requests",
+        confidence: "low",
+        technicalEvidence: {
+          detected: wafDetected,
+          heuristicOnly: true
+        }
+      });
+    }
+
     return findings;
   }
 };
