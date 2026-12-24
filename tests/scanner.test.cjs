@@ -630,6 +630,26 @@ test("red-team: AngularJS surfaces, redirect sinks, API docs", async () => {
   assert(titles.includes("API documentation UI references in rendered source"));
 });
 
+test("red-team: request-smuggling header preconditions", () => {
+  const { window } = loadModules();
+  const findings = window.CapybaraPosture.assessResponse({
+    "content-length": ["42"],
+    "transfer-encoding": ["chunked"]
+  }, { count: 0 }, true);
+  assert(findings.some((f) => f.title === "Conflicting HTTP body delimiting headers"));
+
+  const duplicated = window.CapybaraPosture.assessResponse({
+    "content-length": ["42", "50"]
+  }, { count: 0 }, true);
+  assert(duplicated.some((f) => f.title === "Multiple conflicting Content-Length values"));
+
+  const clean = window.CapybaraPosture.assessResponse({
+    "content-length": ["42"]
+  }, { count: 0 }, true);
+  assert(!clean.some((f) => f.title === "Conflicting HTTP body delimiting headers"));
+  assert(!clean.some((f) => f.title === "Multiple conflicting Content-Length values"));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
