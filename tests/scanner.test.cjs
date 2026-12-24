@@ -339,6 +339,112 @@ test("retains advisories without a reliable version range as unconfirmed candida
   assert.equal(findings[0].potentiallyAffected, null);
 });
 
+test("evaluates NVD version criteria against the detected version", () => {
+  const { window } = loadModules();
+  const configurations = [{
+    nodes: [{
+      operator: "OR",
+      negativate: false,
+      cpeMatch: [
+        {
+          vulnerable: true,
+          criteria: "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+          versionEndExcluding: "2.5.0"
+        },
+        {
+          vulnerable: false,
+          criteria: "cpe:2.3:a:vendor:product:2.5.0:*:*:*:*:*:*:*"
+        }
+      ]
+    }]
+  }];
+
+  const inRange = window.CapybaraNvd.evaluateVersionCriteria
+    (
+      configurations,
+      "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+      "2.4.1"
+    );
+  assert.equal(inRange.state, "in-range");
+  assert.equal(inRange.matchedCriteria.length, 1);
+
+  const outOfRange = window.CapybaraNvd.evaluateVersionCriteria(
+    configurations,
+    "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+    "2.5.0"
+  );
+  assert.equal(outOfRange.state, "out-of-range");
+
+  const unbounded = window.CapybaraNvd.evaluateVersionCriteria(
+    [{
+      nodes: [{
+        operator: "OR",
+        cpeMatch: [
+          { vulnerable: true, criteria: "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*" }
+        ]
+      }]
+    }],
+    "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+    "9.9.9"
+  );
+  assert.equal(unbounded.state, "in-range");
+
+  const noVersion = window.CapybaraNvd.evaluateVersionCriteria(
+    configurations,
+    "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+    null
+  );
+  assert.equal(noVersion.state, "unknown");
+});
+
+test("classifies NVD findings by version criteria and stores per-product counts", async () => {
+  const { window } = loadModules(async () => ({
+    ok: true,
+    json: async () => ({
+      totalResults: 2,
+      vulnerabilities: ["CVE-TEST-IN-RANGE", "CVE-TEST-OUT-OF-RANGE"].map((id) => ({
+        cve: {
+          id,
+          vulnStatus: "Analyzed",
+          published: "2026-01-01T00:00:00.000",
+          descriptions: [{ lang: "en", value: "Sample issue" }],
+          configurations: [{
+            nodes: [{
+              operator: "OR",
+              cpeMatch: [{
+                vulnerable: true,
+                criteria: "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+                ...(id === "CVE-TEST-IN-RANGE"
+                  ? { versionEndExcluding: "2.5.0" }
+                  : { versionStartIncluding: "2.5.0" })
+              }]
+            }]
+          }],
+          references: []
+        }
+      }))
+    })
+  }));
+
+  const result = await window.CapybaraNvd.fetchProductCves(
+    "cpe:2.3:a:vendor:product:*:*:*:*:*:*:*:*",
+    { detectedVersion: "2.4.1" }
+  );
+
+  assert.equal(result.versionMatchCounts.inRange, 1);
+  assert.equal(result.versionMatchCounts.outOfRange, 1);
+  assert.equal(result.versionMatchCounts.unknown, 0);
+  const byId = new Map(result.findings.map((finding) => [finding.id, finding]));
+  assert.equal(byId.get("CVE-TEST-IN-RANGE").potentiallyAffected, true);
+  assert.equal(byId.get("CVE-TEST-IN-RANGE").confidence, "medium");
+  assert.equal(byId.get("CVE-TEST-OUT-OF-RANGE").potentiallyAffected, false);
+  assert.equal(byId.get("CVE-TEST-OUT-OF-RANGE").confidence, "low");
+  assert.match(
+    byId.get("CVE-TEST-OUT-OF-RANGE").assessment,
+    /outside NVD's version criteria/
+  );
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
