@@ -68,7 +68,18 @@ requests are sent to the website unless you opt in.
   rendered URLs (names only, values excluded), multipart upload forms, and
   GraphQL endpoint references. WAF and edge-proxy identification from
   response headers (Cloudflare, Akamai, Sucuri, Imperva, F5, ModSecurity,
-  Fastly, Varnish, CloudFront). All results are heuristic manual-review
+  Fastly, Varnish, CloudFront), request-smuggling header preconditions
+  (Content-Length plus Transfer-Encoding, conflicting Content-Length values),
+  TRACE and WebDAV method advertisement, verbose server banners, HTML
+  comments with internal references, basic-auth credentials in URLs, private
+  IP addresses, internal hostnames, backup/development file references,
+  phpinfo and debug-endpoint references, deserialization and XXE/SOAP API
+  references, duplicate query parameters, business-logic and
+  command-execution parameter names, Slack webhooks, inline event handlers,
+  dynamic code execution and cookie writes in inline scripts, AngularJS
+  HTML-injection directives, client-side redirect sinks, API documentation
+  UIs, admin-ajax endpoints, cloud storage endpoints, and client-side
+  template output. All results are heuristic manual-review
   hints derived from offensive-testing methodology; no payloads are sent and
   no additional requests are made.
 - **Opt-in low-impact checks**: before every scan, confirm that you are
