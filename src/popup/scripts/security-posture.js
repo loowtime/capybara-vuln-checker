@@ -413,6 +413,19 @@ window.CapybaraPosture = {
       });
     }
 
+    const contentLengths = [...new Set(headers["content-length"] ?? [])];
+    if (contentLengths.length > 1) {
+      findings.push({
+        level: "warning",
+        title: "Multiple conflicting Content-Length values",
+        detail: `The response advertises ${contentLengths.length} different Content-Length values. Conflicting lengths are an HTTP request-smuggling and response-splitting precondition because proxies and servers disagree on where the body ends. Verify which component duplicates the header.`,
+        source: "Passive HTTP header analysis",
+        detectionMethod: "Header duplication check without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctValues: contentLengths.length, valuesIncluded: false, heuristicOnly: true }
+      });
+    }
+
     // posture red-team checks end
     return findings;
   }
