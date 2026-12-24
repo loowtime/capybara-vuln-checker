@@ -1615,6 +1615,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const bucketMatches = [...new Set(pageText.match(/\b(?:s3[.-](?:[a-z]{2,}-[a-z]{2,}-)?\d?\.?amazonaws\.com|storage\.googleapis\.com|blob\.core\.windows\.net)\b/gi) ?? [])];
+    if (bucketMatches.length) {
+      security.push({
+        level: "info",
+        title: "Cloud storage endpoint references in rendered source",
+        detail: `${bucketMatches.length} cloud storage endpoint reference(s) appear in already rendered source. Exposed S3, GCS, or Azure blob endpoints are a common enumeration target for public buckets, object listing, and misconfigured access policies. Verify manually whether the referenced containers require authorization. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: bucketMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
