@@ -62,6 +62,15 @@ requests are sent to the website unless you opt in.
   without a nonce, sensitive key names in localStorage/sessionStorage (names
   only, never values), development/debug builds, and source map hints in
   rendered source.
+- **Red-team hints (passive)**: error fingerprints in rendered source (SQL
+  syntax errors, ORA/SQLSTATE codes, framework debug output, stack traces,
+  directory listings), open-redirect and SSRF candidate parameter names in
+  rendered URLs (names only, values excluded), multipart upload forms, and
+  GraphQL endpoint references. WAF and edge-proxy identification from
+  response headers (Cloudflare, Akamai, Sucuri, Imperva, F5, ModSecurity,
+  Fastly, Varnish, CloudFront). All results are heuristic manual-review
+  hints derived from offensive-testing methodology; no payloads are sent and
+  no additional requests are made.
 - **Opt-in low-impact checks**: before every scan, confirm that you are
   authorized to assess the displayed origin. With a separate opt-in, the
   extension sends at most 10 fixed HEAD/GET checks plus an anonymous
