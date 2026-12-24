@@ -1628,6 +1628,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const templateOutputMatches = [...new Set(pageText.match(/\{\{[^{}]{1,80}\}\}/g) ?? [])];
+    if (templateOutputMatches.length) {
+      security.push({
+        level: "info",
+        title: "Client-side template delimiter output in rendered source",
+        detail: `${templateOutputMatches.length} client-side template delimiter pattern(s) appear in already rendered source. Unrendered or attacker-influenced template expressions are an SSTI-adjacent surface: depending on the engine, expressions can evaluate into markup injection. Verify that template input is escaped and that no raw user content reaches templates. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: templateOutputMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
