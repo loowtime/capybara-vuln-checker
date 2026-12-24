@@ -1518,6 +1518,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const inlineHandlerMatches = [...new Set(pageText.match(/\son[a-z]+\s*=\s*(?:"[^"]{1,200}"|'[^']{1,200}'|[a-z][^\s>]{1,200})/gi) ?? [])];
+    if (inlineHandlerMatches.length) {
+      security.push({
+        level: "info",
+        title: "Inline event handlers detected in rendered source",
+        detail: `${inlineHandlerMatches.length} inline event handler attribute(s) appear in already rendered source. Inline handlers require 'unsafe-inline' script exceptions and weaken Content Security Policy; combined with any injection flaw they become an XSS sink. Prefer external handlers bound from script. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Attribute pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: inlineHandlerMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
