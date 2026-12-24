@@ -1505,6 +1505,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const slackWebhookMatches = [...new Set(pageText.match(/hooks\.slack\.com\/services\/[A-Za-z0-9]+\/[A-Za-z0-9]+\/[A-Za-z0-9]+/g) ?? [])];
+    if (slackWebhookMatches.length) {
+      security.push({
+        level: "warning",
+        title: "Slack webhook URL exposed in rendered source",
+        detail: `${slackWebhookMatches.length} Slack webhook URL pattern(s) appear in already rendered source. Webhook URLs allow unauthenticated message posting into a workspace channel. Rotate the webhook and deliver it through configuration or a secrets manager. The full value was not transmitted.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "medium",
+        technicalEvidence: { matchCount: slackWebhookMatches.length, maskedPreviews: slackWebhookMatches.slice(0, 3).map((match) => `${match.slice(0, 22)}… (length ${match.length})`), activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
