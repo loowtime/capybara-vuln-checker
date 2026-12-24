@@ -290,12 +290,15 @@ async function scanWebsite() {
       statusElement.textContent =
         `NVD query ${index + 1} of ${queryable.length}: ${product.name} ${product.version}…`;
       try {
-        const result = await CapybaraNvd.fetchProductCves(product.cpe);
+        const result = await CapybaraNvd.fetchProductCves(product.cpe, {
+          detectedVersion: product.version
+        });
         inspection.results.set(product.name, {
           totalResults: result.totalResults,
           findingsCount: result.findings.length,
           truncated: result.truncated,
-          highSeverityCount: result.highSeverityCount
+          highSeverityCount: result.highSeverityCount,
+          versionMatchCounts: result.versionMatchCounts
         });
         findings.push(...result.findings.map((finding) => ({
           ...finding,
@@ -334,6 +337,7 @@ async function scanWebsite() {
           findingsCount: result.findings.length,
           truncated: result.truncated,
           highSeverityCount: result.highSeverityCount,
+          versionMatchCounts: result.versionMatchCounts,
           versionUnknown: true
         });
         findings.push(...result.findings.map((finding) => ({
