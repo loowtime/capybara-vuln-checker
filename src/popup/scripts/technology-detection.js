@@ -1563,6 +1563,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const cookieWriteMatches = [...new Set(pageText.match(/\bdocument\.cookie\s*=/g) ?? [])];
+    if (cookieWriteMatches.length) {
+      security.push({
+        level: "info",
+        title: "JavaScript cookie writes detected",
+        detail: `${cookieWriteMatches.length} document.cookie write(s) appear in already rendered source. Script-set cookies cannot use HttpOnly and often lack Secure and SameSite attributes, which weakens session handling and enables tampering through any XSS. Prefer server-set, HttpOnly session cookies. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Inline script content analysis without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: cookieWriteMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
