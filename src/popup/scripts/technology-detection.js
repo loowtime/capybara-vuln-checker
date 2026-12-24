@@ -1350,6 +1350,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const phpinfoMatches = [...new Set(pageText.match(/phpinfo(?:\(\)|\.php|_link)?/gi) ?? [])];
+    if (phpinfoMatches.length) {
+      security.push({
+        level: "info",
+        title: "phpinfo reference in rendered source",
+        detail: `${phpinfoMatches.length} phpinfo reference(s) appear in already rendered source. An exposed phpinfo() page reveals configuration, paths, module lists, and environment variables useful for further exploitation. Verify manually whether a phpinfo endpoint is reachable. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: phpinfoMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
