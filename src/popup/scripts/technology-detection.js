@@ -1589,6 +1589,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const redirectSinkMatches = [...new Set(pageText.match(/(?:window|document)\.location(?:\.href)?\s*=\s*(?!["'`])[^;\n]{0,120}(?:URLSearchParams|params\[|query\.|location\.search|get\(|searchParams)/g) ?? [])];
+    if (redirectSinkMatches.length) {
+      security.push({
+        level: "info",
+        title: "Potential client-side redirect sinks in inline scripts",
+        detail: `${redirectSinkMatches.length} dynamic location assignment(s) appear in already rendered source with expressions suggesting URL input. A client-side redirect that takes its target from query input is an open-redirect and tabnabbing surface. Verify data flow into these assignments manually. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Inline script content analysis without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: redirectSinkMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
