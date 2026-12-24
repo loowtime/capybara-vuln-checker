@@ -1363,6 +1363,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const debugEndpointMatches = [...new Set(pageText.match(/(?:\/server-status|\/server-info|\/_profiler|\/_debugbar|\/_debug|\/wp-content\/debug\.log)/gi) ?? [])];
+    if (debugEndpointMatches.length) {
+      security.push({
+        level: "info",
+        title: "Debug endpoint references in rendered source",
+        detail: `${debugEndpointMatches.length} debug or profiler endpoint reference(s) appear in already rendered source. Apache server-status, profiler toolbars, and debug logs expose request internals, sessions, and configuration when publicly reachable. Verify manually whether the endpoints respond without authorization. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Path pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: debugEndpointMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
