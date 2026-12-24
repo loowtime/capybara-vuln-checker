@@ -1259,6 +1259,7 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
         const total = (item) => item.scripts + item.stylesheets + item.frames;

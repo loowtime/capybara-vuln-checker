@@ -398,6 +398,7 @@ window.CapybaraPosture = {
       });
     }
 
+    // posture red-team checks end
     return findings;
   }
 };
