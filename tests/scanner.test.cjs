@@ -575,6 +575,23 @@ test("red-team: debug endpoints, deserialization, XXE, duplicate params", async 
   assert(titles.includes("Duplicate query parameters in rendered URLs"));
 });
 
+test("red-team: business-logic and command-execution parameter names", async () => {
+  const context = redTeamPageContext({
+    querySelectorAll: (selector) => selector === "a[href]"
+      ? [
+        { href: "https://site.example.test/order?price=10&qty=2" },
+        { href: "https://site.example.test/run?cmd=status" }
+      ]
+      : []
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Business-logic parameter names in rendered URLs"));
+  assert(titles.includes("Command-execution parameter names in rendered URLs"));
+  const command = result.security.find((f) => f.title === "Command-execution parameter names in rendered URLs");
+  assert.deepEqual(JSON.parse(JSON.stringify(command.technicalEvidence.parameterNames)), ["cmd"]);
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
