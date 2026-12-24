@@ -592,6 +592,26 @@ test("red-team: business-logic and command-execution parameter names", async () 
   assert.deepEqual(JSON.parse(JSON.stringify(command.technicalEvidence.parameterNames)), ["cmd"]);
 });
 
+test("red-team: Slack webhooks, inline handlers, dynamic code, cookie writes", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      "https://hooks.slack.com/services/T000/B000/XYZ",
+      "<div onclick='track()'>x</div>",
+      "<script>document.cookie='theme=dark';</script>",
+      "<script>eval(input);</script>"
+    ].join("\n") },
+    querySelectorAll: (selector) => selector === "script:not([src])"
+      ? [{ textContent: "eval(x);" }]
+      : []
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Slack webhook URL exposed in rendered source"));
+  assert(titles.includes("Inline event handlers detected in rendered source"));
+  assert(titles.includes("Dynamic code execution in inline scripts"));
+  assert(titles.includes("JavaScript cookie writes detected"));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
