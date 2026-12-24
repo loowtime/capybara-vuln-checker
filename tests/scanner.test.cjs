@@ -538,6 +538,23 @@ test("red-team: comments, basic-auth URLs, email exposure", async () => {
   assert.equal(basicAuth.technicalEvidence.credentialValuesIncluded, false);
 });
 
+test("red-team: private IPs, internal hostnames, backup files, phpinfo", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      "gateway 10.0.0.5",
+      "db.internal.corp",
+      "report.bak dump.sql",
+      "phpinfo.php"
+    ].join("\n") }
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Private IP addresses in rendered source"));
+  assert(titles.includes("Internal hostnames in rendered source"));
+  assert(titles.includes("Backup and development file references in rendered source"));
+  assert(titles.includes("phpinfo reference in rendered source"));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
