@@ -671,6 +671,25 @@ test("red-team: TRACE, WebDAV, and verbose banner checks", () => {
   assert(banner.some((f) => f.title === "Detailed server banner exposed"));
 });
 
+test("red-team: admin-ajax, cloud storage, template output", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      "/wp-admin/admin-ajax.php",
+      "https://s3.amazonaws.com/data/report.pdf",
+      "{{ userInput }}"
+    ].join("\n") }
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("WordPress admin-ajax endpoint references in rendered source"));
+  assert(titles.includes("Cloud storage endpoint references in rendered source"));
+  assert(titles.includes("Client-side template delimiter output in rendered source"));
+  assert(result.security.every((finding) =>
+    finding.technicalEvidence.activeRequests === false ||
+    finding.technicalEvidence.activeRequests === undefined
+  ));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
