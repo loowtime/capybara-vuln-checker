@@ -1337,6 +1337,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const backupFileMatches = [...new Set(pageText.match(/\b[\w.-]+\.(?:bak|old|swp|sql|sqlite|dmp|orig|save|DS_Store)\b/gi) ?? [])];
+    if (backupFileMatches.length) {
+      security.push({
+        level: "info",
+        title: "Backup and development file references in rendered source",
+        detail: `${backupFileMatches.length} backup or development file reference(s) appear in already rendered source. Leftover backup, dump, and editor files can expose source code, credentials, or data when served. Verify manually whether the referenced files are publicly reachable. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "File extension pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: backupFileMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
