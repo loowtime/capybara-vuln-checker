@@ -22,6 +22,10 @@ requests are sent to the website unless you opt in.
   product with truncation reported beyond that limit; OSV for npm components;
   and a curated advisory catalog for WordPress plugins, JCE, and PHP. Products
   without a detected version are queried as unverified wildcard candidates.
+  Each NVD finding is checked against the CVE's CPE version criteria
+  (`versionStartIncluding` through `versionEndExcluding`) and classified as
+  in range, outside the range, or unverifiable; out-of-range candidates are
+  downgraded to low confidence instead of being reported as applicable.
 - **Prioritization** based on CVSS, EPSS, CISA KEV status, attack vector, and
   NVD references tagged as exploits. Exploit-tagged references are prioritized
   within the same risk level. These references do not prove an exploit is
