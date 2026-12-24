@@ -1389,6 +1389,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const xxeMatches = [...new Set(pageText.match(/<!ENTITY|\.wsdl\b|SOAPAction/gi) ?? [])];
+    if (xxeMatches.length) {
+      security.push({
+        level: "info",
+        title: "XXE or SOAP references in rendered source",
+        detail: `${xxeMatches.length} external entity, WSDL, or SOAP reference(s) appear in already rendered source. XML endpoints that process external entities are exposed to XXE file disclosure and SSRF; WSDL services are a common enumeration target. Verify manually whether the endpoints sanitize external entities. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "XML feature pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: xxeMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
