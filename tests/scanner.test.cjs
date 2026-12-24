@@ -523,7 +523,7 @@ test("red-team: comments, basic-auth URLs, email exposure", async () => {
   const context = redTeamPageContext({
     documentElement: { outerHTML: [
       "<!-- TODO remove staging password -->",
-      "mailto:ops@example.org"
+      "a@x.org b@x.org c@x.org mailto:ops@example.org"
     ].join("\n") },
     querySelectorAll: (selector) => selector === "a[href]"
       ? [{ href: "https://user:pass@site.example.test/admin" }]
