@@ -451,6 +451,18 @@ window.CapybaraPosture = {
       });
     }
 
+    if (/(?:mod_[a-z_]+|php\/|openssl\/|unix\s)/i.test(header("server"))) {
+      findings.push({
+        level: "info",
+        title: "Verbose server banner with module list",
+        detail: "The Server header includes module or runtime details. Banner enumeration is the first step of attack-surface mapping because it narrows CVE and exploit selection. Reduce banner verbosity where possible; this does not replace updates.",
+        source: "Passive HTTP header analysis",
+        detectionMethod: "Header pattern check without additional requests",
+        confidence: "low",
+        technicalEvidence: { valuesIncluded: false, heuristicOnly: true }
+      });
+    }
+
     // posture red-team checks end
     return findings;
   }
