@@ -1104,6 +1104,161 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    // Red-team hints, derived from offensive testing methodologies. All
+    // checks are passive pattern observations on already rendered source;
+    // they are manual review hints, not confirmed vulnerabilities.
+    const errorFingerprintGroups = [
+      ["warning", "Possible SQL error message exposed in rendered source", [
+        /you have an error in your sql syntax/i,
+        /warning: mysql(?:i)?_[a-z_]+\(\)/i,
+        /unclosed quotation mark after the character string/i,
+        /pg_query\(\):?\s*(?:query failed|error)/i,
+        /fatal(?: error)?:\s*(?:uncaught )?pg_/i,
+        /\bORA-\d{5}\b/,
+        /psycopg2\.(?:operational|programming)error/i,
+        /\bSQLSTATE\[[0-9A-Z]{5}\]/,
+        /\bSQLite3?::query\(\):?:?\s/i,
+        /uncaught mysqli_sql_exception/i
+      ]],
+      ["warning", "Framework or application debug output exposed", [
+        /traceback \(most recent call last\)/i,
+        /\bwerkzeug debugger\b/i,
+        /you're seeing this page because DEBUG=True/i,
+        /\bwhoops,\s*(?:we|it) looks like something went wrong/i,
+        /\blaravel\b.*\bexception\b.*\bignition\b/i,
+        /\btwig error\b/i,
+        /\bjinja2?\b.*\berror\b.*\btraceback\b/i,
+        /\bfatal error:\s*uncaught exception/i,
+        /\bat (?:[a-z0-9_$.]+\.)?[A-Z][A-Za-z0-9_$]*\.[a-zA-Z0-9_$]+\([A-Za-z]+\.java:\d+\)/,
+        /\bjava\.lang\.(?:NullPointer|ClassCast|IllegalArgument)Exception\b/,
+        /\bSystem\.[A-Za-z]\w*Exception:/
+      ]],
+      ["info", "Directory listing pattern in rendered source", [
+        /\bindex of\s*\/(?:[a-z0-9._~-]+\/?)*\b/i,
+        /\bDirectory listing for\s/i
+      ]]
+    ];
+    for (const [level, label, patterns] of errorFingerprintGroups) {
+      const matched = patterns.filter((pattern) => pattern.test(pageText));
+      if (!matched.length) continue;
+      security.push({
+        level,
+        title: label,
+        detail: `Error or debug fingerprints matched in already rendered page source. Framework error output can reveal stack traces, file paths, and framework versions that guide targeted attacks. Verify the affected endpoint manually and disable verbose error output in production. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Error fingerprint matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: {
+          matchedPatternCount: matched.length,
+          samplesExcluded: true,
+          fullMatchesIncluded: false
+        }
+      });
+    }
+
+    const redirectParamNames = new Set([
+      "redirect", "redirect_uri", "redirect_url", "return", "returnurl",
+      "returnurl", "next", "goto", "url", "uri", "target", "dest",
+      "destination", "callback", "continue", "rurl", "r", "u"
+    ]);
+    const ssrfParamNames = new Set([
+      "url", "uri", "target", "dest", "destination", "proxy", "proxyhost",
+      "fetch", "fetchurl", "image", "img", "imgsrc", "path", "file",
+      "load", "source", "domain", "host", "webhook", "feed", "template"
+    ]);
+    const redirectParamHits = new Map();
+    const ssrfParamHits = new Map();
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (!["http:", "https:"].includes(target.protocol)) continue;
+          for (const name of target.searchParams.keys()) {
+            const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (redirectParamNames.has(normalized)) redirectParamHits.set(normalized, (redirectParamHits.get(normalized) ?? 0) + 1);
+            if (ssrfParamNames.has(normalized)) ssrfParamHits.set(normalized, (ssrfParamHits.get(normalized) ?? 0) + 1);
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (redirectParamHits.size) {
+      security.push({
+        level: "info",
+        title: "Open-redirect candidate parameters in rendered URLs",
+        detail: `Rendered URL references use parameter names commonly used for redirects (${[...redirectParamHits.keys()].sort().join(", ")}). Open redirect behavior depends on how the server validates these values; probe values and full URLs are not included. Confirm manually whether the parameter is reflected into a redirect without validation. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Name-only matching of redirect-like query parameters in rendered links, forms, and resources",
+        confidence: "low",
+        technicalEvidence: {
+          parameterNames: [...redirectParamHits.keys()].sort(),
+          referenceCounts: Object.fromEntries(redirectParamHits),
+          valuesIncluded: false,
+          activeRequests: false
+        }
+      });
+    }
+    if (ssrfParamHits.size) {
+      security.push({
+        level: "info",
+        title: "SSRF candidate parameters in rendered URLs",
+        detail: `Rendered URL references use parameter names commonly used for server-side URL fetching (${[...ssrfParamHits.keys()].sort().join(", ")}). SSRF applicability depends on server-side handling; the heuristic matches names only and does not observe server behavior. Verify manually whether the parameter controls a server-side request. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Name-only matching of fetch-like query parameters in rendered links, forms, and resources",
+        confidence: "low",
+        technicalEvidence: {
+          parameterNames: [...ssrfParamHits.keys()].sort(),
+          referenceCounts: Object.fromEntries(ssrfParamHits),
+          valuesIncluded: false,
+          activeRequests: false
+        }
+      });
+    }
+
+    const multipartForms = Array.from(document.forms)
+      .filter((form) => /multipart\/form-data/i.test(form.enctype ?? ""))
+      .slice(0, 50);
+    if (multipartForms.length) {
+      security.push({
+        level: "info",
+        title: "Multipart upload forms detected",
+        detail: `${multipartForms.length} form(s) submit multipart/form-data, the encoding used by file uploads. Upload handling (allowed types, storage location, content-type validation) cannot be assessed passively; unauthorized or unrestricted upload endpoints are a common high-severity finding. Verify manually that uploads validate type, size, and content, and never trust client-provided filenames.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Form enctype inspection in the rendered DOM without additional requests",
+        confidence: "medium",
+        technicalEvidence: {
+          formCount: multipartForms.length,
+          actionSchemes: [...new Set(multipartForms.map((form) => {
+            try {
+              return new URL(form.action || location.href, location.href).protocol;
+            } catch {
+              return "invalid";
+            }
+          }))],
+          fieldValuesIncluded: false
+        }
+      });
+    }
+
+    const graphqlMatches = [...new Set(pageText.match(/https?:\/\/[^\s"'<>]+\/graphql(?:\/[a-z0-9_-]*)?/gi) ?? [])];
+    const graphqlPaths = [...new Set((pageText.match(/["'`]\/(?:api\/)?graphql\b/gi) ?? []))];
+    if (graphqlMatches.length || graphqlPaths.length) {
+      security.push({
+        level: "info",
+        title: "GraphQL endpoint referenced in rendered source",
+        detail: `A GraphQL endpoint reference was found in already rendered source. GraphQL deployments commonly expose introspection and field suggestions that allow schema enumeration; check whether introspection is disabled in production and whether the API authorizes per-field. No probe was sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching for GraphQL endpoint references in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: {
+          absoluteReferenceCount: graphqlMatches.length,
+          pathReferenceCount: graphqlPaths.length,
+          endpointValuesIncluded: false
+        }
+      });
+    }
+
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
         const total = (item) => item.scripts + item.stylesheets + item.frames;
