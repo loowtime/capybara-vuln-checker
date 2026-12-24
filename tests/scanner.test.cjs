@@ -620,7 +620,7 @@ test("red-team: AngularJS surfaces, redirect sinks, API docs", async () => {
       ""
     ].join("\n") },
     querySelectorAll: (selector) => selector === "script:not([src])"
-      ? [{ textContent: "window.location = params.url;" }]
+      ? [{ textContent: "window.location = params["redirect_url"];" }]
       : []
   });
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
