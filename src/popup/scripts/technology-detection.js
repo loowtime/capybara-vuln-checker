@@ -1531,6 +1531,25 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const redTeamInlineScripts = Array.from(document.querySelectorAll("script:not([src])"))
+      .slice(0, 100)
+      .map((script) => script.textContent ?? "")
+      .filter(Boolean);
+    const dynamicCodeCount = redTeamInlineScripts.filter((source) =>
+      /\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(/i.test(source)
+    ).length;
+    if (dynamicCodeCount) {
+      security.push({
+        level: "info",
+        title: "Dynamic code execution in inline scripts",
+        detail: `${dynamicCodeCount} inline script(s) use eval, new Function, or document.write. These APIs turn any data flow into a code-injection sink, block strict CSP, and make injection findings higher impact. Review data flow into these calls manually. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Inline script content analysis without additional requests",
+        confidence: "low",
+        technicalEvidence: { scriptCount: dynamicCodeCount, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
