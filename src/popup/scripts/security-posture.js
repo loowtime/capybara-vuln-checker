@@ -398,6 +398,21 @@ window.CapybaraPosture = {
       });
     }
 
+    if (header("content-length") && header("transfer-encoding")) {
+      findings.push({
+        level: "warning",
+        title: "Conflicting HTTP body delimiting headers",
+        detail: "The response carries both Content-Length and Transfer-Encoding. Frontends and backends resolve this ambiguity differently, which is the precondition for HTTP request smuggling between proxies and the application. Verify which component sets which header and keep body delimiting unambiguous.",
+        source: "Passive HTTP header analysis",
+        detectionMethod: "Header co-occurrence check without additional requests",
+        confidence: "low",
+        technicalEvidence: {
+          observedHeaders: ["content-length", "transfer-encoding"],
+          heuristicOnly: true
+        }
+      });
+    }
+
     // posture red-team checks end
     return findings;
   }
