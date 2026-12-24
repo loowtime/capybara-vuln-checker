@@ -1576,6 +1576,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const apiDocMatches = [...new Set(pageText.match(/\bswagger-ui\b|\bredoc\b|\bscalar-api-reference\b|\bopenapi-explorer\b|\bstoplight-elements\b/gi) ?? [])];
+    if (apiDocMatches.length) {
+      security.push({
+        level: "info",
+        title: "API documentation UI references in rendered source",
+        detail: `${apiDocMatches.length} API documentation UI reference(s) appear in already rendered source. Publicly reachable Swagger, Redoc, or Stoplight interfaces enumerate endpoints, parameters, and schemas, and often accept unauthenticated try-it-out requests. Verify manually whether the UI and its specification are restricted. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: apiDocMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
