@@ -555,6 +555,26 @@ test("red-team: private IPs, internal hostnames, backup files, phpinfo", async (
   assert(titles.includes("phpinfo reference in rendered source"));
 });
 
+test("red-team: debug endpoints, deserialization, XXE, duplicate params", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      "/server-status /_profiler",
+      "unserialize($_GET['data'])",
+      "<!ENTITY xxe",
+      ""
+    ].join("\n") },
+    querySelectorAll: (selector) => selector === "a[href]"
+      ? [{ href: "https://site.example.test/x?a=1&a=2" }]
+      : []
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Debug endpoint references in rendered source"));
+  assert(titles.includes("Deserialization API references in rendered source"));
+  assert(titles.includes("XXE or SOAP references in rendered source"));
+  assert(titles.includes("Duplicate query parameters in rendered URLs"));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
