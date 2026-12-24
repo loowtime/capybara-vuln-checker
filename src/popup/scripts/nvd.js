@@ -260,6 +260,130 @@ window.CapybaraNvd = (() => {
     return false;
   }
 
+  function splitCpeFields(value) {
+    if (typeof value !== "string" || !value.startsWith("cpe:2.3:")) return null;
+    const fields = value.split(":");
+    return fields.length === 13 ? fields : null;
+  }
+
+  /* Evaluates NVD configuration cpeMatch version bounds against the detected
+   * version. Ignores AND/OR node logic: any product-matching criterion that
+   * is satisfied marks the CVE as potentially applicable.
+   */
+  function evaluateVersionCriteria(configurations, queryCpe, detectedVersion) {
+    const reasons = [];
+    const queryFields = splitCpeFields(queryCpe);
+    if (!queryFields) {
+      return { state: "unknown", matchedCriteria: [], reasons: ["Query CPE could not be parsed."] };
+    }
+
+    const matches = [];
+    for (const configuration of Array.isArray(configurations) ? configurations : []) {
+      for (const node of Array.isArray(configuration?.nodes) ? configuration.nodes : []) {
+        for (const match of Array.isArray(node?.cpeMatch) ? node.cpeMatch : []) {
+          if (typeof match?.criteria !== "string") continue;
+          if (match.vulnerable === false) continue;
+          const fields = splitCpeFields(match.criteria);
+          if (!fields) continue;
+          if (
+            fields[3].toLowerCase() !== queryFields[3].toLowerCase() ||
+            fields[4].toLowerCase() !== queryFields[4].toLowerCase()
+          ) continue;
+          matches.push(match);
+        }
+      }
+    }
+    if (!matches.length) {
+      return {
+        state: "unknown",
+        matchedCriteria: [],
+        reasons: ["NVD returned no configuration criteria for this product."]
+      };
+    }
+
+    const matchedCriteria = [];
+    let sawInRange = false;
+    let sawOutOfRange = false;
+    let sawUncomparable = false;
+    for (const match of matches) {
+      const fields = splitCpeFields(match.criteria) ?? [];
+      const bounds = [
+        ["versionStartIncluding", "ge"],
+        ["versionStartExcluding", "gt"],
+        ["versionEndIncluding", "le"],
+        ["versionEndExcluding", "lt"]
+      ].filter(([key]) => typeof match[key] === "string");
+      if (!bounds.length && fields[5] && fields[5] !== "*" && fields[5] !== "-") {
+        // Criterion pins a concrete version in the CPE version field.
+        if (!detectedVersion) {
+          sawUncomparable = true;
+          reasons.push(`Criterion pins version ${fields[5]} but no version was detected.`);
+          matchedCriteria.push(match.criteria);
+          continue;
+        }
+        const cmp = compareVersions(detectedVersion, fields[5]);
+        if (cmp === null) {
+          sawUncomparable = true;
+          reasons.push(`Detected version "${detectedVersion}" could not be compared against criterion version ${fields[5]}.`);
+        } else if (cmp === 0) {
+          sawInRange = true;
+          reasons.push(`Detected version ${detectedVersion} matches the pinned criterion version.`);
+        } else {
+          sawOutOfRange = true;
+          reasons.push(`Detected version ${detectedVersion} does not match the pinned criterion version ${fields[5]}.`);
+        }
+        matchedCriteria.push(match.criteria);
+        continue;
+      }
+      if (!bounds.length) {
+        sawInRange = true;
+        reasons.push("A criterion for this product has no version bounds; it applies to all versions.");
+        matchedCriteria.push(match.criteria);
+        continue;
+      }
+      const detail = bounds.map(([key]) => `${key}: ${match[key]}`).join(", ");
+      matchedCriteria.push(match.criteria);
+      if (!detectedVersion) {
+        sawUncomparable = true;
+        reasons.push(`Version bounds exist (${detail}) but no version was detected to compare against.`);
+        continue;
+      }
+      let matched = true;
+      let comparable = true;
+      for (const [key, op] of bounds) {
+        const cmp = compareVersions(detectedVersion, match[key]);
+        if (cmp === null) {
+          comparable = false;
+          break;
+        }
+        const ok = op === "ge" ? cmp >= 0
+          : op === "gt" ? cmp > 0
+          : op === "le" ? cmp <= 0
+          : cmp < 0;
+        if (!ok) matched = false;
+      }
+      if (!comparable) {
+        sawUncomparable = true;
+        reasons.push(`Version "${detectedVersion}" could not be compared against criterion bounds (${detail}).`);
+        continue;
+      }
+      if (matched) {
+        sawInRange = true;
+        reasons.push(`Detected version ${detectedVersion} satisfies criterion (${detail}).`);
+      } else {
+        sawOutOfRange = true;
+        reasons.push(`Detected version ${detectedVersion} does not satisfy criterion (${detail}).`);
+      }
+    }
+
+    const state = sawInRange
+      ? "in-range"
+      : sawUncomparable
+        ? "unknown"
+        : sawOutOfRange ? "out-of-range" : "unknown";
+    return { state, matchedCriteria, reasons };
+  }
+
   function advisoryFindings(components) {
     if (!Array.isArray(components)) return [];
     const findings = [];
@@ -389,6 +513,18 @@ window.CapybaraNvd = (() => {
         )?.value ??
           (typeof descriptions[0]?.value === "string" ? descriptions[0].value : null) ??
           "No description available.";
+        const versionMatch = options.detectedVersion
+          ? evaluateVersionCriteria(cve.configurations, cpe, options.detectedVersion)
+          : {
+            state: "unknown",
+            matchedCriteria: [],
+            reasons: ["No version was detected; NVD version criteria were not evaluated."]
+          };
+        const assessment = versionMatch.state === "in-range"
+          ? `Detected version ${options.detectedVersion} falls within NVD's version criteria for this CVE; the deployment may be affected. Verify against vendor guidance.`
+          : versionMatch.state === "out-of-range"
+            ? `Detected version ${options.detectedVersion} is outside NVD's version criteria (${versionMatch.matchedCriteria[0] ?? "listed criteria"}); this CVE likely does not apply. Confirm the deployed patch level.`
+            : "NVD version criteria could not be evaluated against a detected version. Review manually.";
         return {
           id: cve.id,
           score: cvss?.score ?? null,
@@ -401,11 +537,16 @@ window.CapybaraNvd = (() => {
           status: cve.vulnStatus ?? "Unknown",
           source: "NVD CPE lookup",
           detectionMethod: "CPE query for a passively observed product and version hint",
-          confidence: "medium",
+          confidence: versionMatch.state === "out-of-range" ? "low" : "medium",
+          assessment,
+          potentiallyAffected: versionMatch.state === "in-range"
+            ? true
+            : versionMatch.state === "out-of-range" ? false : null,
           technicalEvidence: {
             cveStatus: cve.vulnStatus ?? "Unknown",
             cpeMatch: "The CPE name was sent to NVD; an NVD entry does not prove that the deployment is vulnerable.",
-            nvdExploitReferences: getExploitReferences(cve.references)
+            nvdExploitReferences: getExploitReferences(cve.references),
+            versionCriteria: versionMatch
           }
         };
       });
@@ -417,7 +558,12 @@ window.CapybaraNvd = (() => {
       truncated: totalResults !== null && findings.length < totalResults,
       highSeverityCount: findings.filter((finding) =>
         finding.score !== null && finding.score > 8
-      ).length
+      ).length,
+      versionMatchCounts: {
+        inRange: findings.filter((finding) => finding.potentiallyAffected === true).length,
+        outOfRange: findings.filter((finding) => finding.potentiallyAffected === false).length,
+        unknown: findings.filter((finding) => finding.potentiallyAffected === null).length
+      }
     };
   }
 
@@ -425,6 +571,7 @@ window.CapybaraNvd = (() => {
     advisoryFindings,
     assessImpact,
     compareVersions,
+    evaluateVersionCriteria,
     getAttackHints,
     getExploitReferences,
     fetchProductCves,
