@@ -519,6 +519,25 @@ test("passively flags red-team hints without requests", async () => {
   ));
 });
 
+test("red-team: comments, basic-auth URLs, email exposure", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      "<!-- TODO remove staging password -->",
+      "mailto:ops@example.org"
+    ].join("\n") },
+    querySelectorAll: (selector) => selector === "a[href]"
+      ? [{ href: "https://user:pass@site.example.test/admin" }]
+      : []
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Internal references in HTML comments"));
+  assert(titles.includes("Basic-auth credentials in rendered URLs"));
+  assert(titles.includes("Email addresses in rendered source"));
+  const basicAuth = result.security.find((f) => f.title === "Basic-auth credentials in rendered URLs");
+  assert.equal(basicAuth.technicalEvidence.credentialValuesIncluded, false);
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
