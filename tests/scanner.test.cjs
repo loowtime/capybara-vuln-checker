@@ -445,6 +445,55 @@ test("classifies NVD findings by version criteria and stores per-product counts"
   );
 });
 
+test("passively flags red-team hints without requests", async () => {
+  const context = loadModules();
+  const document = {
+    documentElement: {
+      outerHTML: [
+        'You have an error in your SQL syntax; check the manual',
+        '<a href="/graph?redirect=https://other.example/next">x</a>',
+        "fetch('/api/graphql', {query})"
+      ].join("\n")
+    },
+    querySelector: () => null,
+    querySelectorAll: (selector) =>
+      selector === "a[href]"
+        ? [
+          { href: "/graph?redirect=https://other.example/next" },
+          { href: "https://site.example.test/fetch?target=http://internal.example/api" }
+        ]
+        : [],
+    forms: [{ action: "/upload", enctype: "multipart/form-data", querySelector: () => null, querySelectorAll: () => [] }]
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{ result: await vm.runInNewContext(`(${func.toString()})()`, {
+        document,
+        URL,
+        location: {
+          href: "https://site.example.test/",
+          origin: "https://site.example.test",
+          protocol: "https:"
+        }
+      }) }]
+    }
+  };
+
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Possible SQL error message exposed in rendered source"));
+  assert(titles.includes("Open-redirect candidate parameters in rendered URLs"));
+  assert(titles.includes("SSRF candidate parameters in rendered URLs"));
+  assert(titles.includes("Multipart upload forms detected"));
+  assert(titles.includes("GraphQL endpoint referenced in rendered source"));
+
+
+  assert(result.security.every((finding) =>
+    finding.technicalEvidence.activeRequests === false ||
+    finding.technicalEvidence.activeRequests === undefined
+  ));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
@@ -670,6 +719,24 @@ test("audits CSP script exceptions, broad sources, and duplicate directives", ()
   assert(unsafe.some((finding) =>
     finding.title === "CSP allows unsafe script exceptions"
   ));
+});
+
+test("identifies WAF and edge proxies from response headers", () => {
+  const { window } = loadModules();
+  const findings = window.CapybaraPosture.assessResponse({
+    server: ["cloudflare"],
+    "cf-ray": ["8a1b..."],
+    "x-sucuri-id": ["1234"]
+  }, { count: 0 }, true);
+
+  const waf = findings.find((finding) => finding.title === "WAF or edge proxy identified");
+  assert(waf);
+  assert.deepEqual(JSON.parse(JSON.stringify(waf.technicalEvidence.detected)),
+    ["Cloudflare", "Sucuri Cloudproxy"]);
+  assert.equal(waf.confidence, "low");
+
+  const none = window.CapybaraPosture.assessResponse({ "content-type": ["text/html"] }, { count: 0 }, true);
+  assert(!none.some((finding) => finding.title === "WAF or edge proxy identified"));
 });
 
 test("validates HSTS semantics and preload prerequisites", () => {
