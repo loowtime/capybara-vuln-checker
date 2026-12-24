@@ -650,6 +650,26 @@ test("red-team: request-smuggling header preconditions", () => {
   assert(!clean.some((f) => f.title === "Multiple conflicting Content-Length values"));
 });
 
+test("red-team: TRACE, WebDAV, and verbose banner checks", () => {
+  const { window } = loadModules();
+  const trace = window.CapybaraPosture.assessResponse({
+    allow: ["GET, POST, TRACE"]
+  }, { count: 0 }, true);
+  assert(trace.some((f) => f.title === "TRACE method advertised in Allow header"));
+
+  const webdav = window.CapybaraPosture.assessResponse({
+    allow: ["GET, PROPFIND, MKCOL, DELETE"]
+  }, { count: 0 }, true);
+  assert(webdav.some((f) => f.title === "WebDAV methods advertised in Allow header"));
+  assert(!webdav.some((f) => f.title === "TRACE method advertised in Allow header"));
+
+  const banner = window.CapybaraPosture.assessResponse({
+    server: ["Apache/2.4.65 (Unix) mod_ssl/2.4.65 OpenSSL/3.0.13"]
+  }, { count: 0 }, true);
+  assert(banner.some((f) => f.title === "Verbose server banner with module list"));
+  assert(banner.some((f) => f.title === "Detailed server banner exposed"));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
