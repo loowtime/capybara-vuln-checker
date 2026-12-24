@@ -1467,6 +1467,44 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const commandParamHits = new Map();
+    const commandParamNames = new Set([
+      "cmd", "exec", "command", "run", "shell", "execute", "cmdline",
+      "process", "script", "bin", "pathexec"
+    ]);
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (!["http:", "https:"].includes(target.protocol)) continue;
+          for (const name of target.searchParams.keys()) {
+            const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (commandParamNames.has(normalized)) {
+              commandParamHits.set(normalized, (commandParamHits.get(normalized) ?? 0) + 1);
+            }
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (commandParamHits.size) {
+      security.push({
+        level: "info",
+        title: "Command-execution parameter names in rendered URLs",
+        detail: `Rendered URL references use parameter names commonly tied to command or process execution (${[...commandParamHits.keys()].sort().join(", ")}). Parameters that reach shell or process APIs are a classic injection surface; the heuristic matches names only and cannot confirm server behavior. Verify manually how the server handles these parameters. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Name-only matching of execution-like query parameters in rendered links, forms, and resources",
+        confidence: "low",
+        technicalEvidence: {
+          parameterNames: [...commandParamHits.keys()].sort(),
+          referenceCounts: Object.fromEntries(commandParamHits),
+          valuesIncluded: false,
+          activeRequests: false
+        }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
