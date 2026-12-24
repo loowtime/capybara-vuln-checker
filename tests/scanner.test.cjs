@@ -445,6 +445,31 @@ test("classifies NVD findings by version criteria and stores per-product counts"
   );
 });
 
+function redTeamPageContext(overrides = {}) {
+  const context = loadModules();
+  const document = {
+    documentElement: { outerHTML: "" },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    forms: [],
+    ...overrides
+  };
+  context.browser = {
+    scripting: {
+      executeScript: async ({ func }) => [{ result: await vm.runInNewContext(`(${func.toString()})()`, {
+        document,
+        URL,
+        location: {
+          href: "https://site.example.test/",
+          origin: "https://site.example.test",
+          protocol: "https:"
+        }
+      }) }]
+    }
+  };
+  return context;
+}
+
 test("passively flags red-team hints without requests", async () => {
   const context = loadModules();
   const document = {
