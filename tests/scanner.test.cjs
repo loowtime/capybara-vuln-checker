@@ -612,6 +612,24 @@ test("red-team: Slack webhooks, inline handlers, dynamic code, cookie writes", a
   assert(titles.includes("JavaScript cookie writes detected"));
 });
 
+test("red-team: AngularJS surfaces, redirect sinks, API docs", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      "<div ng-bind-html='raw'></div>",
+      "swagger-ui",
+      ""
+    ].join("\n") },
+    querySelectorAll: (selector) => selector === "script:not([src])"
+      ? [{ textContent: "window.location = params.url;" }]
+      : []
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("AngularJS HTML-injection surface detected"));
+  assert(titles.includes("Potential client-side redirect sinks in inline scripts"));
+  assert(titles.includes("API documentation UI references in rendered source"));
+});
+
 test("excludes rejected CVEs returned by NVD", async () => {
   const { window } = loadModules(async () => ({
     ok: true,
