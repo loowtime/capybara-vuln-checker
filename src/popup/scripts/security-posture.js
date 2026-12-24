@@ -426,6 +426,19 @@ window.CapybaraPosture = {
       });
     }
 
+    const allowHeader = header("allow");
+    if (/\bTRACE\b/i.test(allowHeader)) {
+      findings.push({
+        level: "info",
+        title: "TRACE method advertised in Allow header",
+        detail: `The Allow header advertises TRACE (${allowHeader}). TRACE can leak cookies and internal headers when combined with header reflection (Cross-Site Tracing). Verify whether the method is actually enabled and disable it if unused.`,
+        source: "Passive HTTP header analysis",
+        detectionMethod: "Header pattern check without additional requests",
+        confidence: "low",
+        technicalEvidence: { method: "TRACE", heuristicOnly: true }
+      });
+    }
+
     // posture red-team checks end
     return findings;
   }
