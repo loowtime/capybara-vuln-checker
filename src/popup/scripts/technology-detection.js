@@ -1429,6 +1429,44 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const businessParamHits = new Map();
+    const businessParamNames = new Set([
+      "price", "amount", "qty", "quantity", "discount", "total", "cost",
+      "charge", "value", "credit", "balance", "points"
+    ]);
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (!["http:", "https:"].includes(target.protocol)) continue;
+          for (const name of target.searchParams.keys()) {
+            const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (businessParamNames.has(normalized)) {
+              businessParamHits.set(normalized, (businessParamHits.get(normalized) ?? 0) + 1);
+            }
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (businessParamHits.size) {
+      security.push({
+        level: "info",
+        title: "Business-logic parameter names in rendered URLs",
+        detail: `Rendered URL references use parameter names commonly tied to pricing, quantities, or balances (${[...businessParamHits.keys()].sort().join(", ")}). Client-controlled business values are a common business-logic finding class: negative quantities, unit changes, or manipulated totals may bypass server validation. Verify manually how the server treats these parameters. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Name-only matching of business-logic query parameters in rendered links, forms, and resources",
+        confidence: "low",
+        technicalEvidence: {
+          parameterNames: [...businessParamHits.keys()].sort(),
+          referenceCounts: Object.fromEntries(businessParamHits),
+          valuesIncluded: false,
+          activeRequests: false
+        }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
