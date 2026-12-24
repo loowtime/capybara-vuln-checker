@@ -1602,6 +1602,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const adminAjaxMatches = [...new Set(pageText.match(/\badmin-ajax\.php\b/gi) ?? [])];
+    if (adminAjaxMatches.length) {
+      security.push({
+        level: "info",
+        title: "WordPress admin-ajax endpoint references in rendered source",
+        detail: `${adminAjaxMatches.length} admin-ajax.php reference(s) appear in already rendered source. The AJAX endpoint is reachable without wp-admin authentication and dispatches actions for any authenticated user; unauthenticated or privilege-lacking actions are a common WordPress finding class. Verify manually which actions are exposed and whether they authorize. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: adminAjaxMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
