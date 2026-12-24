@@ -1324,6 +1324,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const internalHostMatches = [...new Set(pageText.match(/\b[A-Za-z0-9-]+\.(?:local|internal|intra|corp|lan)\b/gi) ?? [])];
+    if (internalHostMatches.length) {
+      security.push({
+        level: "info",
+        title: "Internal hostnames in rendered source",
+        detail: `${internalHostMatches.length} internal-suffix hostname pattern(s) appear in already rendered source. Internal naming reveals network structure and potential pivot targets. Verify manually whether the disclosure is intended. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: internalHostMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
