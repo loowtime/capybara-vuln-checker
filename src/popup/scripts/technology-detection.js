@@ -1550,6 +1550,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const ngBindHtmlMatches = [...new Set(pageText.match(/\bng-bind-html\b|\bng-include\b/gi) ?? [])];
+    if (ngBindHtmlMatches.length) {
+      security.push({
+        level: "info",
+        title: "AngularJS HTML-injection surface detected",
+        detail: `${ngBindHtmlMatches.length} AngularJS HTML-injection directive reference(s) appear in already rendered source. ng-bind-html and ng-include render markup and depend on sanitization; with unsanitized data they become XSS sinks. AngularJS itself is end-of-life. Verify data flow into these directives manually. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Directive pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: ngBindHtmlMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
