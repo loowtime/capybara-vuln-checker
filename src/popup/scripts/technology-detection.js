@@ -1259,7 +1259,59 @@ window.CapybaraDetection = (() => {
       });
     }
 
-    // red-team checks end
+        const commentMatches = [...pageText.matchAll(/<!--([\s\S]{0,300}?)-->/g)]
+      .map((match) => match[1])
+      .filter((content) => /(?:todo|fixme|password|secret|internal|staging|dev|admin|root)/i.test(content))
+      .slice(0, 50);
+    if (commentMatches.length) {
+      security.push({
+        level: "info",
+        title: "Internal references in HTML comments",
+        detail: `${commentMatches.length} HTML comment(s) contain development or internal references. Comments remain visible to every visitor and can leak internal names, credentials, or planning notes. Review manually and remove comments from production output. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Comment content matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { matchCount: commentMatches.length, commentValuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    let basicAuthReferenceCount = 0;
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (target.username || target.password) basicAuthReferenceCount += 1;
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (basicAuthReferenceCount) {
+      security.push({
+        level: "warning",
+        title: "Basic-auth credentials in rendered URLs",
+        detail: `${basicAuthReferenceCount} rendered URL reference(s) embed credentials in the userinfo component. Credentials in URLs end up in browser history, referrers, and server logs. Move authentication to headers or session handling and remove the embedded credentials. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Userinfo component detection in rendered links, forms, and resources",
+        confidence: "medium",
+        technicalEvidence: { referenceCount: basicAuthReferenceCount, credentialValuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    const emailMatches = [...new Set(pageText.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g) ?? [])];
+    if (emailMatches.length > 3) {
+      security.push({
+        level: "info",
+        title: "Email addresses in rendered source",
+        detail: `${emailMatches.length} distinct email address pattern(s) appear in already rendered source. Exposed addresses support enumeration, phishing, and social engineering. Verify manually which addresses are intended to be public. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: emailMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+// red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
         const total = (item) => item.scripts + item.stylesheets + item.frames;
