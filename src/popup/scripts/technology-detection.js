@@ -1311,6 +1311,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const privateIpMatches = [...new Set(pageText.match(/\b(?:10\.\d{1,3}|192\.168\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3})\.\d{1,3}\b/g) ?? [])];
+    if (privateIpMatches.length) {
+      security.push({
+        level: "info",
+        title: "Private IP addresses in rendered source",
+        detail: `${privateIpMatches.length} private/internal IP address pattern(s) appear in already rendered source. Internal addressing supports network mapping during an attack. Verify manually whether the disclosure is intended. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: privateIpMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
