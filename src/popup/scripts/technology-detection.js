@@ -1376,6 +1376,19 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    const deserializationMatches = [...new Set(pageText.match(/\b(?:unserialize\s*\(|pickle\.|ObjectInputStream|enableDefaultTyping|Runtime\.getRuntime\(\)\.exec|eval\s*\(\s*base64_decode)/gi) ?? [])];
+    if (deserializationMatches.length) {
+      security.push({
+        level: "info",
+        title: "Deserialization API references in rendered source",
+        detail: `${deserializationMatches.length} deserialization or process-execution API reference(s) appear in already rendered source. Deserialization of untrusted input and command execution are high-impact injection classes; server-side usage cannot be assessed passively. Verify manually whether user input reaches these APIs. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "API name pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: deserializationMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
