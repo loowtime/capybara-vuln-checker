@@ -439,6 +439,18 @@ window.CapybaraPosture = {
       });
     }
 
+    if (/\b(?:PROPFIND|MKCOL)\b/i.test(allowHeader)) {
+      findings.push({
+        level: "info",
+        title: "WebDAV methods advertised in Allow header",
+        detail: `The Allow header advertises WebDAV methods (${allowHeader}). Enabled WebDAV on authoring endpoints enables file upload and property manipulation when unauthenticated; it is also a staging ground for malware drops. Verify that write methods require authorization.`,
+        source: "Passive HTTP header analysis",
+        detectionMethod: "Header pattern check without additional requests",
+        confidence: "low",
+        technicalEvidence: { advertisedMethods: allowHeader, heuristicOnly: true }
+      });
+    }
+
     // posture red-team checks end
     return findings;
   }
