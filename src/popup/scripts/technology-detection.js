@@ -1402,6 +1402,33 @@ window.CapybaraDetection = (() => {
       });
     }
 
+    let duplicateParamReferenceCount = 0;
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (!["http:", "https:"].includes(target.protocol)) continue;
+          const names = [...target.searchParams.keys()];
+          if (names.length && names.length !== new Set(names).size) {
+            duplicateParamReferenceCount += 1;
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (duplicateParamReferenceCount) {
+      security.push({
+        level: "info",
+        title: "Duplicate query parameters in rendered URLs",
+        detail: `${duplicateParamReferenceCount} rendered URL reference(s) repeat one or more query parameter names. Duplicate parameters are handled differently across frameworks, proxies, and WAFs, which can enable HTTP parameter pollution and request smuggling-style parsing differences. Verify manually which value the server accepts. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Query parameter repetition check in rendered links, forms, and resources",
+        confidence: "low",
+        technicalEvidence: { referenceCount: duplicateParamReferenceCount, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
 // red-team checks end
     const thirdParties = [...externalResources.values()]
       .sort((left, right) => {
