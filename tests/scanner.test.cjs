@@ -1586,3 +1586,85 @@ test("lists sensitive IndexedDB names without reading database contents", async 
   assert(finding);
   assert.deepEqual(Array.from(finding.technicalEvidence.databaseNames), ["auth-tokens", "jwt-cache"]);
 });
+
+test("red-team: OAuth params, OIDC refs, and JS-readable JWT cookies", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: "https://site.example.test/.well-known/openid-configuration" },
+    querySelectorAll: (selector) => /a\[href\]/.test(selector) ? [
+      { href: "https://auth.example.test/authorize?client_id=app123&redirect_uri=https%3A%2F%2Fsite.example.test%2Fcb&response_type=code&state=xyz&code_challenge=abc" }
+    ] : [],
+    cookie: "sid=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c; theme=dark"
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("OAuth/OIDC flow parameters in rendered URLs"));
+  assert(titles.includes("OIDC discovery endpoint references in rendered source"));
+  const jwtCookie = result.security.find((f) => f.title === "JWT-shaped session cookie readable by JavaScript");
+  assert(jwtCookie);
+  assert.deepEqual(Array.from(jwtCookie.technicalEvidence.cookieNames), ["sid"]);
+  assert(!jwtCookie.detail.includes("eyJ"));
+  assert(result.security.every((finding) =>
+    (finding.technicalEvidence ?? {}).activeRequests !== true
+  ));
+});
+
+test("red-team: CI pipelines, lockfiles, and mail-provider keys in rendered source", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      ".github/workflows/deploy.yml",
+      "package-lock.json and yarn.lock",
+      ["AC", "a".repeat(32)].join(""),
+      ["key-", "b".repeat(32)].join(""),
+      ["re_", "c".repeat(28)].join("")
+    ].join("\n") }
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("CI pipeline configuration references in rendered source"));
+  assert(titles.includes("Dependency lockfile references in rendered source"));
+  const labels = result.security.filter((f) => f.title.startsWith("Exposed secret:"))
+    .map((f) => f.title.replace("Exposed secret: ", ""));
+  assert(labels.includes("Twilio account SID"));
+  assert(labels.includes("Mailgun API key"));
+  assert(labels.includes("Resend API key"));
+  assert(result.security.every((finding) =>
+    (finding.technicalEvidence ?? {}).activeRequests !== true
+  ));
+});
+
+test("red-team: container traces, metadata service, and actuator refs", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: [
+      "/var/run/docker.sock",
+      "api.internal.svc.cluster.local",
+      "http://169.254.169.254/latest/meta-data/",
+      "https://site.example.test/actuator/heapdump"
+    ].join("\n") }
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Container platform traces in rendered source"));
+  assert(titles.includes("Cloud metadata service references in rendered source"));
+  assert(titles.includes("Spring Boot Actuator endpoint references in rendered source"));
+  assert(result.security.every((finding) =>
+    (finding.technicalEvidence ?? {}).activeRequests !== true
+  ));
+});
+
+test("red-team: DB credentials and weak crypto in inline scripts", async () => {
+  const context = redTeamPageContext({
+    documentElement: { outerHTML: 'mongodb://admin:s3cret@db.internal:27017/app' },
+    querySelectorAll: (selector) => /script/.test(selector)
+      ? [{ textContent: "const pw = md5(password); encrypt(pw);" }]
+      : []
+  });
+  const result = await context.window.CapybaraDetection.inspectActivePage(1);
+  const titles = result.security.map((finding) => finding.title);
+  assert(titles.includes("Database connection string with embedded credentials in rendered source"));
+  const dbFinding = result.security.find((f) => f.title.startsWith("Database connection string"));
+  assert(!dbFinding.detail.includes("s3cret"));
+  assert(titles.includes("Weak crypto algorithm references in inline scripts"));
+  assert(result.security.every((finding) =>
+    (finding.technicalEvidence ?? {}).activeRequests !== true
+  ));
+});
