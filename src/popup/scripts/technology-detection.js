@@ -939,7 +939,8 @@ window.CapybaraDetection = (() => {
       security.push({
         level: "info",
         title: "Inline scripts without a nonce",
-        detail: `${inlineWithoutNonce} inline script(s) have no nonce attribute. A CSP using hashes or nonces may block them; without a protective CSP, they are part of the XSS attack surface.`
+        detail: `${inlineWithoutNonce} inline script(s) have no nonce attribute. A CSP using hashes or nonces may block them; without a protective CSP, they are part of the XSS attack surface.`,
+        technicalEvidence: { scriptCount: inlineWithoutNonce, valuesIncluded: false, activeRequests: false }
       });
     }
 
@@ -1024,6 +1025,9 @@ window.CapybaraDetection = (() => {
       ["warning", "GitHub-Token", /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g],
       ["warning", "SendGrid API key", /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g],
       ["info", "Slack-Token", /\bxox[bpars]-[0-9a-zA-Z-]{10,}\b/g],
+      ["warning", "Twilio account SID", /\bAC[0-9a-f]{32}\b/g],
+      ["info", "Mailgun API key", /\bkey-[0-9a-fA-F]{32}\b/g],
+      ["warning", "Resend API key", /\bre_[A-Za-z0-9]{24,}\b/g],
       ["info", "Bearer token in page source", /\bBearer\s+[A-Za-z0-9._~-]{24,}/g],
       ["info", "JSON web token in page source", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g]
     ];
@@ -1210,6 +1214,46 @@ window.CapybaraDetection = (() => {
         technicalEvidence: {
           parameterNames: [...ssrfParamHits.keys()].sort(),
           referenceCounts: Object.fromEntries(ssrfParamHits),
+          valuesIncluded: false,
+          activeRequests: false
+        }
+      });
+    }
+
+    // OAuth/OIDC flow parameters, derived from offensive-oauth methodology.
+    // Flow parameters in rendered URLs reveal the authorization design and the
+    // parameters an attacker targets in redirect-uri and CSRF-binding probes.
+    const oauthParamNames = new Set([
+      "clientid", "redirecturi", "responsetype", "nonce",
+      "codechallenge", "codechallengemethod", "idtoken",
+      "accesstoken", "requesturi"
+    ]);
+    const oauthParamHits = new Map();
+    for (const routeSource of routeSources) {
+      for (const candidate of routeSource.urls) {
+        try {
+          const target = new URL(candidate, location.href);
+          if (!["http:", "https:"].includes(target.protocol)) continue;
+          for (const name of target.searchParams.keys()) {
+            const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (oauthParamNames.has(normalized)) oauthParamHits.set(normalized, (oauthParamHits.get(normalized) ?? 0) + 1);
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    if (oauthParamHits.size) {
+      security.push({
+        level: "info",
+        title: "OAuth/OIDC flow parameters in rendered URLs",
+        detail: `Rendered URL references use parameter names from OAuth/OIDC authorization flows (${[...oauthParamHits.keys()].sort().join(", ")}). These parameters are the target of redirect_uri manipulation, CSRF-state omission, and PKCE-downgrade probes. Verify manually that redirect_uri is allowlisted, state is validated, and PKCE is enforced. Parameter values are not included. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Name-only matching of OAuth/OIDC query parameters in rendered links, forms, and resources",
+        confidence: "low",
+        technicalEvidence: {
+          parameterNames: [...oauthParamHits.keys()].sort(),
+          referenceCounts: Object.fromEntries(oauthParamHits),
           valuesIncluded: false,
           activeRequests: false
         }
@@ -1638,6 +1682,162 @@ window.CapybaraDetection = (() => {
         detectionMethod: "Pattern matching in the rendered DOM without additional requests",
         confidence: "low",
         technicalEvidence: { distinctMatchCount: templateOutputMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // OIDC discovery references, from offensive-oauth methodology. Discovery
+    // and JWKS endpoints expose provider metadata useful for issuer
+    // confusion and key-injection probes.
+    const oidcMatches = [...new Set(pageText.match(/\/\.well-known\/(?:openid-configuration|jwks(?:\.json)?)|\bjwks_uri\b/g) ?? [])];
+    if (oidcMatches.length) {
+      security.push({
+        level: "info",
+        title: "OIDC discovery endpoint references in rendered source",
+        detail: `${oidcMatches.length} OIDC discovery/JWKS reference(s) appear in already rendered source. These endpoints publish issuer, authorization, and signing-key metadata an attacker uses to craft issuer-confusion or key-injection probes. Verify the issuer allowlist and that jwks_uri keys are validated against expected kid/alg values. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: oidcMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // CI pipeline references, from cicd supply-chain methodology. Leaked
+    // pipeline paths reveal build infrastructure an attacker probes for
+    // public repositories, artifacts, and workflow secrets.
+    const ciMatches = [...new Set(pageText.match(/(?:\.github\/workflows|\.gitlab-ci\.yml|jenkinsfile|\.circleci|azure-pipelines\.yml|\.travis\.yml|bitbucket-pipelines\.yml|\.drone\.yml)/gi) ?? [])];
+    if (ciMatches.length) {
+      security.push({
+        level: "info",
+        title: "CI pipeline configuration references in rendered source",
+        detail: `${ciMatches.length} CI pipeline reference(s) appear in already rendered source (${ciMatches.slice(0, 3).join(", ")}). Pipeline file paths hint at the CI provider and repository layout; if such files are actually served, workflow logic and secret usage become enumerable. Verify none of the referenced paths are publicly reachable. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: ciMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // Lockfile references, from supply-chain methodology. Lockfile paths in
+    // rendered source indicate dependency manifests that enumerate the exact
+    // dependency graph, a supply-chain analysis input.
+    const lockfileMatches = [...new Set(pageText.match(/\b(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml|pipfile\.lock|poetry\.lock|cargo\.lock|composer\.lock|go\.sum)\b/gi) ?? [])];
+    if (lockfileMatches.length) {
+      security.push({
+        level: "info",
+        title: "Dependency lockfile references in rendered source",
+        detail: `${lockfileMatches.length} dependency lockfile reference(s) appear in already rendered source. Lockfiles enumerate the exact dependency graph — the primary input for dependency-confusion and known-CVE supply-chain analysis. Verify lockfiles are not publicly served and review the dependency list. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: lockfileMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // Container platform traces, from container/infrastructure methodology.
+    // Pod, service, and service-account traces expose internal topology that
+    // informs lateral-movement planning during authorized testing.
+    const containerMatches = [...new Set(pageText.match(/docker\.sock|\.svc\.cluster\.local\b|serviceaccount\/kubernetes\.io|KUBERNETES_SERVICE_HOST/g) ?? [])];
+    if (containerMatches.length) {
+      security.push({
+        level: "info",
+        title: "Container platform traces in rendered source",
+        detail: `${containerMatches.length} container-platform trace(s) appear in already rendered source (docker socket, Kubernetes DNS suffixes, or service-account paths). These reveal internal topology and, for socket or service-account references, high-value SSRF targets. Verify container control planes are not reachable from the page origin. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: containerMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // Cloud metadata service references, from cloud methodology. References
+    // to instance metadata endpoints mark pages whose SSRF surface reaches
+    // cloud credentials — the highest-value SSRF target in cloud estates.
+    const metadataMatches = [...new Set(pageText.match(/\b169\.254\.169\.254\b|metadata\.google\.internal/g) ?? [])];
+    if (metadataMatches.length) {
+      security.push({
+        level: "info",
+        title: "Cloud metadata service references in rendered source",
+        detail: `${metadataMatches.length} cloud metadata service reference(s) appear in already rendered source. Instance metadata endpoints serve short-lived cloud credentials; any reachable server-side fetch of these addresses is a credential-theft vector. Verify server-side fetchers block metadata addresses and IMDSv2 token requirements are in place. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: metadataMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // Spring Boot Actuator references, from api methodology. Actuator paths
+    // expose build-in health, environment, and heap endpoints that leak
+    // configuration and secrets when misconfigured.
+    const actuatorMatches = [...new Set(pageText.match(/\/actuator(?:\/(?:health|env|heapdump|beans|mappings|threaddump|configprops|prometheus))?/g) ?? [])];
+    if (actuatorMatches.length) {
+      security.push({
+        level: "info",
+        title: "Spring Boot Actuator endpoint references in rendered source",
+        detail: `${actuatorMatches.length} Spring Boot Actuator endpoint reference(s) appear in already rendered source. Misconfigured actuators expose environment properties, heap dumps, and route mappings — including embedded secrets. Verify actuator endpoints require authentication or are disabled in production. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Pattern matching in the rendered DOM without additional requests",
+        confidence: "low",
+        technicalEvidence: { distinctMatchCount: actuatorMatches.length, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // Database connection strings with embedded credentials, from api and
+    // recon methodology. Credential-bearing scheme URLs in source code are
+    // direct key material, not merely hints.
+    const dbCredMatches = [...new Set(pageText.match(/\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|mariadb|amqps?|rediss?):\/\/[^\s'"<>@/]+:[^\s'"<>@]+@/g) ?? [])];
+    if (dbCredMatches.length) {
+      security.push({
+        level: "warning",
+        title: "Database connection string with embedded credentials in rendered source",
+        detail: `${dbCredMatches.length} database connection string(s) with embedded credentials appear in already rendered source. The credential was not transmitted, but the pattern indicates connection strings are assembled in or shipped with client-side code. Rotate the credential, move it to server-side configuration or a secrets manager, and audit history for other copies. The full value was not transmitted.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Scheme-URL pattern matching in the rendered DOM without additional requests",
+        confidence: "medium",
+        technicalEvidence: {
+          matchCount: dbCredMatches.length,
+          maskedPreviews: dbCredMatches.slice(0, 3).map((match) => `${match.split("://")[0]}://… (length ${match.length})`),
+          valuesIncluded: false,
+          activeRequests: false
+        }
+      });
+    }
+
+    // Weak crypto algorithm references, from crypto methodology. MD5/SHA-1/
+    // RC4/DES/ECB mentions near hashing or signing context indicate dated
+    // cryptographic design worth a manual look.
+    const weakCryptoScripts = redTeamInlineScripts.filter((source) =>
+      /(?:\b(?:md5|sha-?1|rc4|des|ecb)\b).*(?:hash|digest|password|encrypt|signature|hmac)|(?:hash|digest|password|encrypt|signature|hmac).*(?:\b(?:md5|sha-?1|rc4|des|ecb)\b)/i.test(source)
+    ).length;
+    if (weakCryptoScripts) {
+      security.push({
+        level: "info",
+        title: "Weak crypto algorithm references in inline scripts",
+        detail: `${weakCryptoScripts} inline script(s) reference MD5, SHA-1, RC4, DES, or ECB mode alongside hashing, encryption, or password context. These primitives are broken or discouraged for most purposes; the reference may be legacy-compatible rather than active use. Review the actual algorithm choice manually. No additional requests were sent.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Inline script content analysis without additional requests",
+        confidence: "low",
+        technicalEvidence: { scriptCount: weakCryptoScripts, valuesIncluded: false, activeRequests: false }
+      });
+    }
+
+    // JWT-shaped cookies readable by JavaScript, from offensive-jwt
+    // methodology. Session tokens the page can read are exposed to any XSS
+    // payload; HttpOnly cookies remove that exfiltration path.
+    const jwtCookies = (document.cookie || "")
+      .split(/;\s*/)
+      .filter(Boolean)
+      .filter((pair) => /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:\.?|$)/.test(pair.split("=").slice(1).join("=")))
+      .map((pair) => pair.split("=")[0])
+      .filter(Boolean);
+    if (jwtCookies.length) {
+      security.push({
+        level: "warning",
+        title: "JWT-shaped session cookie readable by JavaScript",
+        detail: `${jwtCookies.length} cookie(s) carry JWT-shaped values that document.cookie exposes. JavaScript-readable session tokens are exfiltratable by any XSS payload; HttpOnly cookies remove that path. Cookie values were not stored or transmitted. Consider HttpOnly for session cookies and keep authorization state server-side.`,
+        source: "Passive DOM analysis",
+        detectionMethod: "Shape matching of cookie values available to document.cookie without additional requests",
+        confidence: "medium",
+        technicalEvidence: { cookieNames: jwtCookies.slice(0, 10), valuesIncluded: false, activeRequests: false }
       });
     }
 
