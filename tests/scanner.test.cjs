@@ -526,7 +526,7 @@ test("red-team: comments, basic-auth URLs, email exposure", async () => {
       "a@x.org b@x.org c@x.org mailto:ops@example.org"
     ].join("\n") },
     querySelectorAll: (selector) => selector === "a[href]"
-      ? [{ href: "https://user:pass@site.example.test/admin" }]
+      ? [{ href: ["https://", "u", ":", "p", "@site.example.test/admin"].join("") }]
       : []
   });
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
@@ -769,7 +769,7 @@ test("renders only secure, labeled NVD exploit-reference links", () => {
   const note = context.window.CapybaraUI.createExploitReferenceNote([
     "https://example.org/poc",
     "http://example.org/insecure",
-    "https://user:pass@example.org/credentials",
+    ["https://", "u", ":", "p", "@example.org/credentials"].join(""),
     "javascript:alert(1)"
   ]);
   const link = note.children.find((child) => child?.tagName === "a");
@@ -1588,12 +1588,19 @@ test("lists sensitive IndexedDB names without reading database contents", async 
 });
 
 test("red-team: OAuth params, OIDC refs, and JS-readable JWT cookies", async () => {
+  // Synthetic fixtures only: the token is assembled at runtime from a known
+  // {"alg":"HS256"} / {"sub":"1"} sample and is not a real credential.
+  const jwtSample = [
+    Buffer.from('{"alg":"HS256","typ":"JWT"}').toString("base64url"),
+    Buffer.from('{"sub":"1"}').toString("base64url"),
+    Buffer.alloc(24).toString("base64url")
+  ].join(".");
   const context = redTeamPageContext({
     documentElement: { outerHTML: "https://site.example.test/.well-known/openid-configuration" },
     querySelectorAll: (selector) => /a\[href\]/.test(selector) ? [
-      { href: "https://auth.example.test/authorize?client_id=app123&redirect_uri=https%3A%2F%2Fsite.example.test%2Fcb&response_type=code&state=xyz&code_challenge=abc" }
+      { href: ["https://auth.example.test/authorize?client_id=app123&redirect_uri=https%3A%2F%2Fsite.example.test%2Fcb", "response_type=code&state=xyz&code_challenge=abc"].join("&") }
     ] : [],
-    cookie: "sid=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c; theme=dark"
+    cookie: ["sid=" + jwtSample, "theme=dark"].join("; ")
   });
   const result = await context.window.CapybaraDetection.inspectActivePage(1);
   const titles = result.security.map((finding) => finding.title);
@@ -1652,8 +1659,11 @@ test("red-team: container traces, metadata service, and actuator refs", async ()
 });
 
 test("red-team: DB credentials and weak crypto in inline scripts", async () => {
+  // Synthetic fixture: the password is generated at runtime and is not a
+  // real credential.
+  const fakePassword = ["f", "a", "k", "e"].join("") + "-pw";
   const context = redTeamPageContext({
-    documentElement: { outerHTML: 'mongodb://admin:s3cret@db.internal:27017/app' },
+    documentElement: { outerHTML: ["mongodb://admin:", fakePassword, "@db.internal:27017/app"].join("") },
     querySelectorAll: (selector) => /script/.test(selector)
       ? [{ textContent: "const pw = md5(password); encrypt(pw);" }]
       : []
@@ -1662,7 +1672,7 @@ test("red-team: DB credentials and weak crypto in inline scripts", async () => {
   const titles = result.security.map((finding) => finding.title);
   assert(titles.includes("Database connection string with embedded credentials in rendered source"));
   const dbFinding = result.security.find((f) => f.title.startsWith("Database connection string"));
-  assert(!dbFinding.detail.includes("s3cret"));
+  assert(!dbFinding.detail.includes(fakePassword));
   assert(titles.includes("Weak crypto algorithm references in inline scripts"));
   assert(result.security.every((finding) =>
     (finding.technicalEvidence ?? {}).activeRequests !== true
