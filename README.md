@@ -1,6 +1,6 @@
 # Capybara Vuln Check
 
-![Capybara Vuln Check popup](assets/icons/capybara-popup.png)
+![Capybara Vuln Check popup](docs/capybara-popup.png)
 
 A passive Firefox extension that reports update and security findings for
 websites **you own or are explicitly authorized to assess**. Detected products
