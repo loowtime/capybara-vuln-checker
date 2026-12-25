@@ -79,7 +79,15 @@ requests are sent to the website unless you opt in.
   dynamic code execution and cookie writes in inline scripts, AngularJS
   HTML-injection directives, client-side redirect sinks, API documentation
   UIs, admin-ajax endpoints, cloud storage endpoints, and client-side
-  template output. All results are heuristic manual-review
+  template output, OAuth/OIDC flow parameters in rendered URLs, OIDC
+  discovery/JWKS references, JavaScript-readable JWT cookies, CI pipeline
+  configuration references, dependency lockfile references, cloud mail/chat
+  provider keys (Twilio, Mailgun, Resend), container platform traces
+  (docker.sock, Kubernetes DNS suffixes, service accounts), cloud metadata
+  service references (169.254.169.254, metadata.google.internal), Spring
+  Boot Actuator endpoint references, database connection strings with
+  embedded credentials, and weak crypto algorithm references in inline
+  scripts. All results are heuristic manual-review
   hints derived from offensive-testing methodology; no payloads are sent and
   no additional requests are made.
 - **Opt-in low-impact checks**: before every scan, confirm that you are
